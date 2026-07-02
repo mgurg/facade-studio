@@ -1,0 +1,498 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jotun Demidekk — symulator kolorów elewacji</title>
+<style>
+  :root{
+    --tex: url('facade/tex/horizontal.jpg');
+    --light: 1;
+    --ink:#2a2824; --muted:#6f6a62; --line:#e2ddd4; --bg:#f4f2ee; --card:#fff;
+    --a1:#bbb7ac; --a2:#9e9a93;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);line-height:1.5;-webkit-font-smoothing:antialiased}
+  header{padding:22px 26px 12px}
+  h1{font-size:1.55rem;margin:0 0 4px;font-weight:650;letter-spacing:-.01em}
+  header p{margin:0;color:var(--muted);font-size:.92rem;max-width:90ch}
+  .wrap{padding:8px 26px 60px}
+
+  /* ---- scene ---- */
+  .stage{display:grid;grid-template-columns:minmax(320px,800px) minmax(360px,1fr);gap:26px;align-items:start}
+  .stageL{position:sticky;top:14px}
+  .stageR{min-width:0}
+  @media(max-width:880px){
+    .stage{grid-template-columns:1fr}
+    .stageL{top:0;z-index:30;background:var(--bg);padding:8px 0 12px}
+  }
+
+  .building{position:relative;filter:brightness(var(--light))}
+  .roof{width:100%;aspect-ratio:4.8;background-repeat:repeat-x;background-position:center bottom;
+    background-size:auto 100%;border-radius:14px 14px 0 0;
+    box-shadow:0 4px 10px rgba(0,0,0,.22), inset 0 0 0 1px rgba(0,0,0,.12)}
+  .scene{position:relative;aspect-ratio:10/7;border-radius:0 0 14px 14px;overflow:hidden;
+    box-shadow:0 10px 30px rgba(40,35,28,.16);background:#ddd}
+  .surface{background-color:var(--c,#fff);background-image:var(--tex);
+    background-blend-mode:multiply;background-size:cover;background-position:center}
+  .wall{position:absolute;inset:0}
+  .fascia{position:absolute;top:0;left:0;right:0;height:14.3%;--c:var(--a1);
+    background-color:var(--c);background-image:url('facade/tex/facia/facia.jpg?v=2');
+    background-blend-mode:multiply;background-size:cover;background-position:center;
+    box-shadow:0 6px 9px -1px rgba(0,0,0,.28)}
+  .door{position:absolute;right:14%;bottom:0;width:25%;height:72.5%;--c:var(--a2);
+    border-radius:2px 2px 0 0;box-shadow:0 4px 12px rgba(0,0,0,.22);
+    background-color:var(--c);background-image:url('facade/tex/door/door.jpg');
+    background-blend-mode:multiply;background-size:100% 100%;background-position:center}
+  .winimg{position:absolute;left:14%;top:26.8%;width:30%;height:auto;
+    filter:drop-shadow(0 5px 9px rgba(0,0,0,.32)) drop-shadow(0 0 2px rgba(0,0,0,.30))}
+  .sun{position:absolute;inset:0;pointer-events:none;border-radius:0 0 14px 14px;
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.14);
+    background:linear-gradient(105deg,rgba(255,255,255,.16),rgba(255,255,255,0) 45%,rgba(0,0,0,.10))}
+
+  /* ---- side panel ---- */
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;
+    container-type:inline-size}
+  .cols{display:grid;gap:0 30px;align-items:start}
+  @container (min-width:560px){
+    .cols{grid-template-columns:1fr 1fr}
+    .cols>div:last-child>.combo:first-child{border-top:0;margin-top:0;padding-top:4px}
+  }
+  .row{display:flex;gap:10px 22px;flex-wrap:wrap;margin-bottom:16px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .seg button{border:0;background:#fff;padding:8px 13px;font-size:.85rem;cursor:pointer;color:var(--muted)}
+  .seg button.on{background:var(--ink);color:#fff}
+  label.lbl{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:6px}
+  input[type=range]{width:100%}
+
+  .sel{display:flex;gap:14px;align-items:center;padding:4px 0 2px}
+  .bigsw{width:64px;height:64px;border-radius:11px;flex:0 0 auto;border:1px solid rgba(0,0,0,.08);
+    background-color:var(--c);background-image:var(--tex);background-blend-mode:multiply;background-size:180%}
+  .sel .nm{font-weight:600;font-size:1.05rem}
+  .sel .cd{color:var(--muted);font-size:.85rem}
+  .sel .ds{color:var(--muted);font-size:.85rem;font-style:italic}
+  .combo{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+  .combo h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 10px;font-weight:600}
+  .acc{display:flex;gap:12px}
+  .acc .a{flex:1;text-align:center;cursor:pointer;border-radius:10px;padding:6px;transition:.12s}
+  .acc .a:hover{background:var(--bg)}
+  .acc .sw{width:100%;height:46px;border-radius:8px;border:1px solid rgba(0,0,0,.08);
+    background-color:var(--c);background-image:var(--tex);background-blend-mode:multiply;background-size:180%}
+  .acc .a.f .sw{background-image:url('facade/tex/facia/facia.jpg?v=2');background-size:cover;background-position:center}
+  .acc .a.d .sw{background-image:url('facade/tex/door/door.jpg');background-size:cover;background-position:center 35%}
+  .acc .r{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .acc .n{font-size:.82rem;font-weight:600;margin-top:2px}
+  .acc .c{font-size:.75rem;color:var(--muted)}
+
+  .roofs{display:flex;gap:8px;flex-wrap:wrap}
+  .roofs .r{width:42px;height:42px;border-radius:8px;cursor:pointer;background-size:cover;
+    border:1px solid rgba(0,0,0,.12);transition:transform .1s}
+  .roofs .r:hover{transform:translateY(-2px)}
+  .roofs .r.on{outline:2px solid var(--ink);outline-offset:2px}
+
+  .wins{display:flex;gap:8px;flex-wrap:wrap}
+  .wins .w{width:34px;height:34px;border-radius:8px;cursor:pointer;background:var(--c);
+    border:1px solid rgba(0,0,0,.12);transition:transform .1s}
+  .wins .w:hover{transform:translateY(-2px)}
+  .wins .w.on{outline:2px solid var(--ink);outline-offset:2px}
+
+  /* ---- ready-made sets ---- */
+  .setgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .setcard{position:relative;border:1px solid var(--line);border-radius:11px;overflow:hidden;cursor:pointer;
+    background:#fff;padding-bottom:8px;transition:transform .1s,box-shadow .1s}
+  .setcard:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(40,35,28,.12)}
+  .setcard.on{outline:2px solid var(--ink);outline-offset:-2px}
+  .setcard .bars{display:flex;height:30px;margin-bottom:7px}
+  .setcard .bars span{flex:1}
+  .setcard .nm{font-size:.83rem;font-weight:600;padding:0 9px;line-height:1.25}
+  .setcard .tg{font-size:.72rem;color:var(--muted);padding:0 9px}
+
+  /* ---- favorites ---- */
+  .fav{position:absolute;top:6px;right:6px;width:26px;height:26px;border:0;border-radius:50%;
+    background:rgba(255,255,255,.9);box-shadow:0 1px 4px rgba(0,0,0,.2);cursor:pointer;
+    font-size:15px;line-height:1;color:#c4bdb0;display:grid;place-items:center;transition:.12s}
+  .fav.on{color:#e2a51f}
+  @media(hover:hover){
+    .fav{opacity:0}
+    .setcard:hover .fav,.chip:hover .fav,.fav.on{opacity:1}
+  }
+  #favToggle{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 13px;
+    font-size:.85rem;cursor:pointer;color:var(--muted)}
+  #favToggle.on{background:#e2a51f;border-color:#e2a51f;color:#fff}
+  .empty{grid-column:1/-1;color:var(--muted);font-size:.85rem;padding:6px 2px}
+  .favsec{margin:16px 0 9px;font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;
+    color:var(--muted);font-weight:600}
+
+  /* ---- palette ---- */
+  .palhead{display:flex;align-items:baseline;justify-content:space-between;margin:26px 0 12px;flex-wrap:wrap;gap:8px}
+  .palhead h2{font-size:1.05rem;margin:0;font-weight:600}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:#fff;border-radius:20px;padding:5px 13px;
+    font-size:.82rem;cursor:pointer;color:var(--muted)}
+  .tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
+  .chip{position:relative;border:1px solid var(--line);border-radius:11px;overflow:hidden;cursor:pointer;background:#fff;
+    transition:transform .1s, box-shadow .1s}
+  .chip:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(40,35,28,.12)}
+  .chip.on{outline:2px solid var(--ink);outline-offset:-2px}
+  .chip .sw{height:74px;background-color:var(--c);background-image:var(--tex);
+    background-blend-mode:multiply;background-size:150%}
+  .chip .meta{padding:8px 9px}
+  .chip .n{font-size:.82rem;font-weight:600;line-height:1.25}
+  .chip .c{font-size:.72rem;color:var(--muted)}
+  footer{padding:0 26px 40px;color:var(--muted);font-size:.78rem;max-width:120ch}
+  footer code{background:#fff;border:1px solid var(--line);padding:1px 5px;border-radius:5px}
+</style>
+
+<header>
+  <h1>Jotun Demidekk — symulator kolorów elewacji</h1>
+  <p>Kliknij kolor, aby „pomalować” elewację. Ściana, deski narożne, opaski okna i drzwi
+     korzystają z zestawień rekomendowanych przez Jotun (kolor główny + 2 dopasowane). Faktura
+     jest zachowana dzięki mieszaniu <em>multiply</em> na neutralnej teksturze desek.</p>
+</header>
+
+<div class="wrap">
+  <div class="stage">
+    <div class="stageL">
+      <div class="building">
+        <div class="roof" id="roof"></div>
+        <div class="scene" id="scene">
+          <div class="wall surface"></div>
+          <div class="fascia"></div>
+          <div class="door"></div>
+          <img class="winimg" id="winimg" alt="okno">
+          <div class="sun"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stageR">
+    <div class="panel">
+      <div class="row">
+        <div>
+          <label class="lbl">Faktura desek</label>
+          <div class="seg" id="tex">
+            <button data-t="vertical">Pionowa</button>
+            <button data-t="horizontal" class="on">Pozioma</button>
+          </div>
+        </div>
+        <div>
+          <label class="lbl">Drzwi</label>
+          <div class="seg" id="doorToggle">
+            <button data-d="1" class="on">Pokaż</button>
+            <button data-d="0">Ukryj</button>
+          </div>
+        </div>
+        <div style="flex:1;min-width:170px;max-width:320px">
+          <label class="lbl">Oświetlenie</label>
+          <input type="range" id="light" min="80" max="118" value="100">
+        </div>
+      </div>
+
+      <div class="cols">
+        <div>
+          <div class="sel">
+            <div class="bigsw" id="selSw"></div>
+            <div>
+              <div class="nm" id="selN">—</div>
+              <div class="cd" id="selC"></div>
+              <div class="ds" id="selD"></div>
+            </div>
+          </div>
+
+          <div class="combo">
+            <h3>Rekomendowane zestawienie</h3>
+            <div class="acc" id="acc"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="combo">
+            <h3>Dach — dachówka Erlus <span id="roofName" style="text-transform:none;font-weight:400"></span></h3>
+            <div class="roofs" id="roofs"></div>
+          </div>
+
+          <div class="combo">
+            <h3>Okno — profil aluminiowy RAL <span id="winName" style="text-transform:none;font-weight:400"></span></h3>
+            <div class="wins" id="wins"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="palhead">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <div class="seg" id="viewToggle">
+          <button data-v="sets" class="on">Gotowe zestawy · 50</button>
+          <button data-v="pal">Paleta Jotun · 72</button>
+        </div>
+        <button id="favToggle" title="Pokaż tylko ulubione">★ Ulubione</button>
+      </div>
+      <div class="tabs" id="tabs" style="display:none"></div>
+    </div>
+    <div class="favsec" id="favSecSets" style="display:none">Zestawy</div>
+    <div class="setgrid" id="sets"></div>
+    <div class="favsec" id="favSecPal" style="display:none">Kolory Jotun</div>
+    <div class="grid" id="grid" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Kolory zbliżone (hex próbkowany z oficjalnego wachlarza) — rzeczywisty odcień zależy od podłoża,
+  liczby warstw i światła. Zawsze potwierdź na próbniku Jotun. Kolory oznaczone
+  <code>poza wachlarzem</code> nie miały podanego hexa. Okno to realny profil aluminiowy w kolorze
+  RAL (grafiki producenta) — niezależny od farby Jotun na ścianie i opaskach. Pliki: <code>facade/tex/</code>.
+</footer>
+
+<script>
+const DATA = [{"code": "1453", "name": "Cotton", "desc": "A white tone with yellow notes", "family": "white", "hex": "#f0efe2", "accents": [{"code": "1024", "name": "Timeless", "hex": "#e0ddd2"}, {"code": "8025", "name": "Light Slate", "hex": "#bbb7ac"}]}, {"code": "1001", "name": "Egg White", "desc": "A white tone with yellow notes", "family": "white", "hex": "#efede2", "accents": [{"code": "1391", "name": "Lys Antikkgra", "hex": "#d4d3c8"}, {"code": "1973", "name": "Antikkgra", "hex": "#bebcb2"}]}, {"code": "1108", "name": "Fyn", "desc": "A white tone with yellow notes", "family": "white", "hex": "#e4ddca", "accents": [{"code": "1001", "name": "Egg White", "hex": "#efede2"}, {"code": "10293", "name": "Lys Hamp", "hex": "#b9ad96"}]}, {"code": "10292", "name": "Gjenskinn", "desc": "A warm white tone with yellow notes", "family": "white", "hex": "#eae2cd", "accents": [{"code": "1624", "name": "Letthet", "hex": "#f2f1e8"}, {"code": "10293", "name": "Lys Hamp", "hex": "#b9ad96"}]}, {"code": "1574", "name": "Kalksten", "desc": "A white tone with yellow notes", "family": "white", "hex": "#ede7d6", "accents": [{"code": "12136", "name": "Gentle Yellow", "hex": "#ded1b6"}, {"code": "1859", "name": "Sanddyne", "hex": "#cfc0a4"}]}, {"code": "9918", "name": "Klassisk Hvit", "desc": "A neutral white tone", "family": "white", "hex": "#f0efe9", "accents": [{"code": "8025", "name": "Light Slate", "hex": "#bbb7ac"}, {"code": "1877", "name": "Valmuefro", "hex": null}]}, {"code": "1624", "name": "Letthet", "desc": "A pale white tone with yellow notes", "family": "white", "hex": "#f2f1e8", "accents": [{"code": "1024", "name": "Timeless", "hex": "#e0ddd2"}, {"code": "1973", "name": "Antikkgra", "hex": "#bebcb2"}]}, {"code": "0471", "name": "Lys Antikk", "desc": "A warm beige-white tone", "family": "white", "hex": "#eae5da", "accents": [{"code": "1016", "name": "Blek Sand", "hex": "#cdc5b5"}, {"code": "1284", "name": "Svolvaer", "hex": "#aaa091"}]}, {"code": "1376", "name": "Mist", "desc": "A warm grey-white tone", "family": "white", "hex": "#e4e0d3", "accents": [{"code": "1624", "name": "Letthet", "hex": "#f2f1e8"}, {"code": "0394", "name": "Varmgra", "hex": "#afa99c"}]}, {"code": "10416", "name": "Perlehvit", "desc": "A white tone with yellow notes", "family": "white", "hex": "#efeadb", "accents": [{"code": "1394", "name": "Portland Stone", "hex": "#ccc6b5"}, {"code": "8413", "name": "Herregardsgronn", "hex": "#737464"}]}, {"code": "1622", "name": "Reflection", "desc": "A warm grey-white tone", "family": "white", "hex": "#ebe9e1", "accents": [{"code": "1016", "name": "Blek Sand", "hex": "#cdc5b5"}, {"code": "1939", "name": "Sandbeige", "hex": "#b7ad9c"}]}, {"code": "10784", "name": "Skyggehvit", "desc": "A greyish white tone", "family": "white", "hex": "#e5e2d8", "accents": [{"code": "1624", "name": "Letthet", "hex": "#f2f1e8"}, {"code": "1378", "name": "Contour", "hex": "#9e9a93"}]}, {"code": "1105", "name": "Villahvit", "desc": "A golden, warm, white tone", "family": "white", "hex": "#f1efe5", "accents": [{"code": "0731", "name": "Demi White", "hex": "#d8d1bf"}, {"code": "8413", "name": "Herregardsgronn", "hex": "#737464"}]}, {"code": "0343", "name": "Antikkhvit", "desc": "A warm beige colour", "family": "beige", "hex": "#e5dac7", "accents": [{"code": "1283", "name": "Lys Gra Umbra", "hex": "#beb4a1"}, {"code": "1284", "name": "Svolvaer", "hex": "#aaa091"}]}, {"code": "8558", "name": "Balmy Grey", "desc": "A warm grey-beige tone", "family": "beige", "hex": "#bcb7a8", "accents": [{"code": "1274", "name": "Dus", "hex": "#e2dfd3"}, {"code": "0745", "name": "Green Umber", "hex": "#5a5a4d"}]}, {"code": "1016", "name": "Blek Sand", "desc": "A greyish, beige tone", "family": "beige", "hex": "#cdc5b5", "accents": [{"code": "1376", "name": "Mist", "hex": "#e4e0d3"}, {"code": "1283", "name": "Lys Gra Umbra", "hex": "#beb4a1"}]}, {"code": "0731", "name": "Demi White", "desc": "A light, golden, muted grey-beige tone", "family": "beige", "hex": "#d8d1bf", "accents": [{"code": "10416", "name": "Perlehvit", "hex": "#efeadb"}, {"code": "7653", "name": "Stockholmsgronn", "hex": "#81887a"}]}, {"code": "12136", "name": "Gentle Yellow", "desc": "A muted yellow-beige tone", "family": "beige", "hex": "#ded1b6", "accents": [{"code": "10292", "name": "Gjenskinn", "hex": "#eae2cd"}, {"code": "8413", "name": "Herregardsgronn", "hex": "#737464"}]}, {"code": "1283", "name": "Lys Gra Umbra", "desc": "A greyish beige tone", "family": "beige", "hex": "#beb4a1", "accents": [{"code": "1376", "name": "Mist", "hex": "#e4e0d3"}, {"code": "1284", "name": "Svolvaer", "hex": "#aaa091"}]}, {"code": "1141", "name": "Natural Beige", "desc": "A warm, subdued beige tone", "family": "beige", "hex": "#c5bcaa", "accents": [{"code": "1284", "name": "Svolvaer", "hex": "#aaa091"}, {"code": "9938", "name": "Blackened Black", "hex": "#494948"}]}, {"code": "0162", "name": "Perlegra", "desc": "A warm, greyish beige tone", "family": "beige", "hex": "#e1daca", "accents": [{"code": "1283", "name": "Lys Gra Umbra", "hex": "#beb4a1"}, {"code": "0175", "name": "Tjaerebrun", "hex": "#534b46"}]}, {"code": "1486", "name": "Ra Umbra Blek", "desc": "A greyish beige tone", "family": "beige", "hex": "#c6b8a2", "accents": [{"code": "0162", "name": "Perlegra", "hex": "#e1daca"}, {"code": "0546", "name": "Vika", "hex": "#7d7468"}]}, {"code": "1939", "name": "Sandbeige", "desc": "A greyish beige tone, muted but warm", "family": "beige", "hex": "#b7ad9c", "accents": [{"code": "1376", "name": "Mist", "hex": "#e4e0d3"}, {"code": "10254", "name": "Brun Jord", "hex": "#93897c"}]}, {"code": "1859", "name": "Sanddyne", "desc": "A muted, golden beige tone", "family": "beige", "hex": "#cfc0a4", "accents": [{"code": "1453", "name": "Cotton", "hex": "#f0efe2"}, {"code": "1108", "name": "Fyn", "hex": "#e4ddca"}]}, {"code": "1037", "name": "Sandsten", "desc": "A light, warm, yellow-beige tone", "family": "beige", "hex": "#e5dac6", "accents": [{"code": "1001", "name": "Egg White", "hex": "#efede2"}, {"code": "1486", "name": "Ra Umbra Blek", "hex": "#c6b8a2"}]}, {"code": "1816", "name": "Strand", "desc": "A warm beige tone", "family": "beige", "hex": "#cdbda5", "accents": [{"code": "0343", "name": "Antikkhvit", "hex": "#e5dac7"}, {"code": "0175", "name": "Tjaerebrun", "hex": "#534b46"}]}, {"code": "1284", "name": "Svolvaer", "desc": "A warm, greyish beige colour", "family": "beige", "hex": "#aaa091", "accents": [{"code": "1001", "name": "Egg White", "hex": "#efede2"}, {"code": "1016", "name": "Blek Sand", "hex": "#cdc5b5"}]}, {"code": "1973", "name": "Antikkgra", "desc": "A grey tone with yellow notes", "family": "grey", "hex": "#bebcb2", "accents": [{"code": "1024", "name": "Timeless", "hex": "#e0ddd2"}, {"code": "1462", "name": "Gra Skifer", "hex": "#84817a"}]}, {"code": "9937", "name": "Aske", "desc": "A cool, neutral grey tone", "family": "grey", "hex": "#60605f", "accents": [{"code": "9937", "name": "Sink", "hex": null}, {"code": "9938", "name": "Blackened Black", "hex": "#494948"}]}, {"code": "1378", "name": "Contour", "desc": "A warm grey tone", "family": "grey", "hex": "#9e9a93", "accents": [{"code": "1376", "name": "Mist", "hex": "#e4e0d3"}, {"code": "1223", "name": "Front", "hex": "#716f69"}]}, {"code": "1274", "name": "Dus", "desc": "A light, pure, grey tone", "family": "grey", "hex": "#e2dfd3", "accents": [{"code": "1624", "name": "Letthet", "hex": "#f2f1e8"}, {"code": "1462", "name": "Gra Skifer", "hex": "#84817a"}]}, {"code": "9904", "name": "Dusk", "desc": "A neutral grey tone", "family": "grey", "hex": "#e1e1dd", "accents": [{"code": "9918", "name": "Klassisk Hvit", "hex": "#f0efe9"}, {"code": "9918", "name": "Morgendis", "hex": "#d4d4cf"}]}, {"code": "9930", "name": "Fog Mist", "desc": "A neutral grey tone", "family": "grey", "hex": "#b5b5b1", "accents": [{"code": "9918", "name": "Klassisk Hvit", "hex": "#f0efe9"}, {"code": "9918", "name": "Morgendis", "hex": "#d4d4cf"}]}, {"code": "1899", "name": "Front", "desc": "A dark grey tone with yellow notes", "family": "grey", "hex": "#716f69", "accents": [{"code": "1378", "name": "Contour", "hex": "#9e9a93"}, {"code": "2006", "name": "Farmer Red", "hex": "#6f433f"}]}, {"code": "1462", "name": "Gra Skifer", "desc": "A grey tone with yellow notes", "family": "grey", "hex": "#84817a", "accents": [{"code": "1973", "name": "Antikkgra", "hex": "#bebcb2"}, {"code": "1434", "name": "Labrador", "hex": "#605d58"}]}, {"code": "1434", "name": "Labrador", "desc": "A dark grey tone", "family": "grey", "hex": "#605d58", "accents": [{"code": "2279", "name": "Dodenkopf", "hex": "#634645"}, {"code": "1462", "name": "Gra Skifer", "hex": "#84817a"}]}, {"code": "8025", "name": "Light Slate", "desc": "A grey tone with yellow notes", "family": "grey", "hex": "#bbb7ac", "accents": [{"code": "1376", "name": "Mist", "hex": "#e4e0d3"}, {"code": "2006", "name": "Farmer Red", "hex": "#6f433f"}]}, {"code": "1391", "name": "Lys Antikkgra", "desc": "A grey tone with yellow notes", "family": "grey", "hex": "#d4d3c8", "accents": [{"code": "1376", "name": "Mist", "hex": "#e4e0d3"}, {"code": "1973", "name": "Antikkgra", "hex": "#bebcb2"}]}, {"code": "9915", "name": "Morgendis", "desc": "A neutral grey tone", "family": "grey", "hex": "#d4d4cf", "accents": [{"code": "9918", "name": "Klassisk Hvit", "hex": "#f0efe9"}, {"code": "5445", "name": "Delicate Blue", "hex": "#677177"}]}, {"code": "1394", "name": "Portland Stone", "desc": "A grey tone with yellow notes", "family": "grey", "hex": "#ccc6b5", "accents": [{"code": "1105", "name": "Villahvit", "hex": "#f1efe5"}, {"code": "8413", "name": "Herregardsgronn", "hex": "#737464"}]}, {"code": "1024", "name": "Timeless", "desc": "A grey tone with yellow notes", "family": "grey", "hex": "#e0ddd2", "accents": [{"code": "1001", "name": "Egg White", "hex": "#efede2"}, {"code": "1973", "name": "Antikkgra", "hex": "#bebcb2"}]}, {"code": "0394", "name": "Varmgra", "desc": "A warm grey tone", "family": "grey", "hex": "#afa99c", "accents": [{"code": "1376", "name": "Mist", "hex": "#e4e0d3"}, {"code": "1434", "name": "Labrador", "hex": "#605d58"}]}, {"code": "1069", "name": "Villagra", "desc": "A grey tone with yellow notes", "family": "grey", "hex": "#c9c7be", "accents": [{"code": "1024", "name": "Timeless", "hex": "#e0ddd2"}, {"code": "5445", "name": "Delicate Blue", "hex": "#677177"}]}, {"code": "9938", "name": "Blackened Black", "desc": "A subdued black colour", "family": "black", "hex": "#494948", "accents": [{"code": "1462", "name": "Gra Skifer", "hex": "#84817a"}, {"code": "1434", "name": "Labrador", "hex": "#605d58"}]}, {"code": "0734", "name": "Brown Black", "desc": "A dark brown, almost black tone", "family": "black", "hex": "#444241", "accents": [{"code": "1016", "name": "Blek Sand", "hex": "#cdc5b5"}, {"code": "1284", "name": "Svolvaer", "hex": "#aaa091"}]}, {"code": "0099", "name": "Sort", "desc": "A pitch black tone", "family": "black", "hex": "#403e3b", "accents": [{"code": "1223", "name": "Front", "hex": "#716f69"}, {"code": "1899", "name": "Hoststemning", "hex": "#a8764d"}]}, {"code": "5445", "name": "Delicate Blue", "desc": "A subdued blue tone", "family": "blue", "hex": "#677177", "accents": [{"code": "1069", "name": "Villagra", "hex": "#c9c7be"}, {"code": "1378", "name": "Contour", "hex": "#9e9a93"}]}, {"code": "4252", "name": "Kjonnrok Dempet", "desc": "A subdued blue tone", "family": "blue", "hex": "#6d797f", "accents": [{"code": "1024", "name": "Timeless", "hex": "#e0ddd2"}, {"code": "1973", "name": "Antikkgra", "hex": "#bebcb2"}]}, {"code": "0730", "name": "Mountain Blue", "desc": "A dark blue tone", "family": "blue", "hex": "#414b50", "accents": [{"code": "1973", "name": "Antikkgra", "hex": "#bebcb2"}, {"code": "1462", "name": "Gra Skifer", "hex": "#84817a"}]}, {"code": "8426", "name": "Dewy Green", "desc": "A subdued, greyish green tone", "family": "green", "hex": "#989a89", "accents": [{"code": "10784", "name": "Skyggehvit", "hex": "#e5e2d8"}, {"code": "8413", "name": "Herregardsgronn", "hex": "#737464"}]}, {"code": "0745", "name": "Green Umber", "desc": "A dark green tone with yellow notes", "family": "green", "hex": "#5a5a4d", "accents": [{"code": "0731", "name": "Demi White", "hex": "#d8d1bf"}, {"code": "1284", "name": "Svolvaer", "hex": "#aaa091"}]}, {"code": "0092", "name": "Herregard", "desc": "A greenish, light tone", "family": "green", "hex": "#d3c8ad", "accents": [{"code": "10416", "name": "Perlehvit", "hex": "#efeadb"}, {"code": "8413", "name": "Herregardsgronn", "hex": "#737464"}]}, {"code": "8413", "name": "Herregardsgronn", "desc": "A subdued green tone with yellow notes", "family": "green", "hex": "#737464", "accents": [{"code": "1016", "name": "Blek Sand", "hex": "#cdc5b5"}, {"code": "0745", "name": "Green Umber", "hex": "#5a5a4d"}]}, {"code": "7053", "name": "Laerdal", "desc": "A subdued, greyish green tone", "family": "green", "hex": "#aaac9b", "accents": [{"code": "1024", "name": "Timeless", "hex": "#e0ddd2"}, {"code": "7653", "name": "Stockholmsgronn", "hex": "#81887a"}]}, {"code": "10293", "name": "Lys Hamp", "desc": "A subdued green tone with yellow notes", "family": "green", "hex": "#b9ad96", "accents": [{"code": "10416", "name": "Perlehvit", "hex": "#efeadb"}, {"code": "0745", "name": "Green Umber", "hex": "#5a5a4d"}]}, {"code": "7653", "name": "Stockholmsgronn", "desc": "A subdued, greyish green tone", "family": "green", "hex": "#81887a", "accents": [{"code": "1024", "name": "Timeless", "hex": "#e0ddd2"}, {"code": "7053", "name": "Laerdal", "hex": "#aaac9b"}]}, {"code": "1465", "name": "Demigul", "desc": "A bright yellow colour", "family": "yellow", "hex": "#f3cf94", "accents": [{"code": "1453", "name": "Cotton", "hex": "#f0efe2"}, {"code": "1124", "name": "Skagengul", "hex": "#e0b279"}]}, {"code": "1392", "name": "Gul Antikk", "desc": "A muted yellow tone", "family": "yellow", "hex": "#d4b58b", "accents": [{"code": "1108", "name": "Fyn", "hex": "#e4ddca"}, {"code": "1284", "name": "Svolvaer", "hex": "#aaa091"}]}, {"code": "1223", "name": "Hoststemning", "desc": "A warm, ochre yellow tone", "family": "yellow", "hex": "#a8764d", "accents": [{"code": "1016", "name": "Blek Sand", "hex": "#cdc5b5"}, {"code": "10168", "name": "Muted Yellow", "hex": "#c49f74"}]}, {"code": "10168", "name": "Muted Yellow", "desc": "A subdued, ochre yellow tone", "family": "yellow", "hex": "#c49f74", "accents": [{"code": "1284", "name": "Svolvaer", "hex": "#aaa091"}, {"code": "0734", "name": "Brown Black", "hex": "#444241"}]}, {"code": "1124", "name": "Skagengul", "desc": "A warm, muted reddish-yellow tone", "family": "yellow", "hex": "#e0b279", "accents": [{"code": "1574", "name": "Kalksten", "hex": "#ede7d6"}, {"code": "12136", "name": "Gentle Yellow", "hex": "#ded1b6"}]}, {"code": "0152", "name": "Stavergul", "desc": "A traditional, warm, yellow ochre tone", "family": "yellow", "hex": "#b77b42", "accents": [{"code": "1001", "name": "Egg White", "hex": "#efede2"}, {"code": "0745", "name": "Green Umber", "hex": "#5a5a4d"}]}, {"code": "10254", "name": "Brun Jord", "desc": "A greyish brown tone", "family": "brown", "hex": "#93897c", "accents": [{"code": "1024", "name": "Timeless", "hex": "#e0ddd2"}, {"code": "1284", "name": "Svolvaer", "hex": "#aaa091"}]}, {"code": "2182", "name": "Nut", "desc": "A reddish brown tone", "family": "brown", "hex": "#544943", "accents": [{"code": "0343", "name": "Antikkhvit", "hex": "#e5dac7"}, {"code": "10168", "name": "Muted Yellow", "hex": "#c49f74"}]}, {"code": "0175", "name": "Tjaerebrun", "desc": "A muted brown tone", "family": "brown", "hex": "#534b46", "accents": [{"code": "0162", "name": "Perlegra", "hex": "#e1daca"}, {"code": "10168", "name": "Muted Yellow", "hex": "#c49f74"}]}, {"code": "0546", "name": "Vika", "desc": "A greyish brown tone", "family": "brown", "hex": "#7d7468", "accents": [{"code": "1624", "name": "Letthet", "hex": "#f2f1e8"}, {"code": "1016", "name": "Blek Sand", "hex": "#cdc5b5"}]}, {"code": "2279", "name": "Dodenkopf", "desc": "A deep red tone", "family": "red", "hex": "#634645", "accents": [{"code": "1462", "name": "Gra Skifer", "hex": "#84817a"}, {"code": "1434", "name": "Labrador", "hex": "#605d58"}]}, {"code": "2006", "name": "Farmer Red", "desc": "A bright red tone", "family": "red", "hex": "#6f433f", "accents": [{"code": "1376", "name": "Mist", "hex": "#e4e0d3"}, {"code": "0394", "name": "Varmgra", "hex": "#afa99c"}]}, {"code": "2746", "name": "Mork Rubin", "desc": "A dark red tone", "family": "red", "hex": "#6c3d3b", "accents": [{"code": "0394", "name": "Varmgra", "hex": "#afa99c"}, {"code": "1223", "name": "Front", "hex": "#716f69"}]}, {"code": "0025", "name": "Venetian Red", "desc": "A bright red tone with yellow notes", "family": "red", "hex": "#844940", "accents": [{"code": "1376", "name": "Mist", "hex": "#e4e0d3"}, {"code": "0394", "name": "Varmgra", "hex": "#afa99c"}]}, {"code": "2142", "name": "Vestlandsrod", "desc": "A bright red tone", "family": "red", "hex": "#83413e", "accents": [{"code": "1376", "name": "Mist", "hex": "#e4e0d3"}, {"code": "1378", "name": "Contour", "hex": "#9e9a93"}]}, {"code": "0042", "name": "Villvin", "desc": "A brownish red tone", "family": "red", "hex": "#804941", "accents": [{"code": "1939", "name": "Sandbeige", "hex": "#b7ad9c"}, {"code": "0546", "name": "Vika", "hex": "#7d7468"}]}];
+const WINS = [{"ral": "7016", "name": "Anthracite Grey", "file": "facade/tex/win/RAL-7016.png", "sw": "#464b53"}, {"ral": "7021", "name": "Black Grey", "file": "facade/tex/win/RAL-7021.png", "sw": "#404147"}, {"ral": "7022", "name": "Umbra Grey", "file": "facade/tex/win/RAL-7022.png", "sw": "#555555"}, {"ral": "7024", "name": "Graphite Grey", "file": "facade/tex/win/RAL-7024.png", "sw": "#51545c"}, {"ral": "7035", "name": "Light Grey", "file": "facade/tex/win/RAL-7035.png", "sw": "#b8bbbe"}, {"ral": "8017", "name": "Chocolate Brown", "file": "facade/tex/win/RAL-8017.png", "sw": "#504142"}, {"ral": "8019", "name": "Grey Brown", "file": "facade/tex/win/RAL-8019.png", "sw": "#48484a"}, {"ral": "9005", "name": "Jet Black", "file": "facade/tex/win/RAL-9005.png", "sw": "#2d2c33"}, {"ral": "9006", "name": "White Aluminium", "file": "facade/tex/win/RAL-9006.png", "sw": "#9ea0a4"}, {"ral": "9007", "name": "Grey Aluminium", "file": "facade/tex/win/RAL-9007.png", "sw": "#8d8c8f"}, {"ral": "9010", "name": "Pure White", "file": "facade/tex/win/RAL-9010.png", "sw": "#d2d2d2"}, {"ral": "9016", "name": "Traffic White", "file": "facade/tex/win/RAL-9016.png", "sw": "#d0d2d6"}];
+const ROOFS = [{"model": "E 58 SL", "color": "Antracyt", "file": "facade/tex/roof/rect/df_E_58_SL_anthrazit.jpg?v=3"}, {"model": "E 58 SL", "color": "Bazaltowy szary", "file": "facade/tex/roof/rect/df_E_58_SL_basaltgrau.jpg?v=3"}, {"model": "E 58 SL", "color": "Burgund", "file": "facade/tex/roof/rect/df_E_58_SL_burgund.jpg?v=3"}, {"model": "E 58 SL", "color": "Diamentowa czerń", "file": "facade/tex/roof/rect/df_E_58_SL_diamantschwarz.jpg?v=3"}, {"model": "E 58 SL", "color": "Miedziany brąz", "file": "facade/tex/roof/rect/df_E_58_SL_kupferbraun.jpg?v=3"}, {"model": "E 58 SL", "color": "Kasztanowy", "file": "facade/tex/roof/rect/df_E_58_SL_maroon.jpg?v=3"}, {"model": "E 58 SL", "color": "Naturalna czerwień", "file": "facade/tex/roof/rect/df_E_58_SL_naturrot.jpg?v=3"}, {"model": "E 58 SL", "color": "Czerwień", "file": "facade/tex/roof/rect/df_E_58_SL_rot.jpg?v=3"}, {"model": "E 58 SL", "color": "Czarny mat", "file": "facade/tex/roof/rect/df_E_58_SL_schwarz_matt.jpg?v=3"}, {"model": "E 58 SL", "color": "Tytanowy srebrny", "file": "facade/tex/roof/rect/df_E_58_SL_titansilver.jpg?v=3"}, {"model": "Karat XXL", "color": "Miedziany brąz", "file": "facade/tex/roof/rect/df_Karat_XXL_kupferbraun.jpg?v=3"}, {"model": "Karat XXL", "color": "Czerwień", "file": "facade/tex/roof/rect/df_Karat_XXL_rot.jpg?v=3"}, {"model": "Karat XXL", "color": "Szafirowa czerń", "file": "facade/tex/roof/rect/df_Karat_XXL_saphirschwarz.jpg?v=3"}, {"model": "Karat XXL", "color": "Czarny mat", "file": "facade/tex/roof/rect/df_Karat_XXL_schwarz_matt.jpg?v=3"}, {"model": "Karat XXL", "color": "Tytanowy srebrny", "file": "facade/tex/roof/rect/df_Karat_XXL_titansilver.jpg?v=3"}];
+const SETS = [{"name": "Czerń nordycka", "tag": "nowoczesny · wyrazisty", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#494948", "name": "Blackened Black", "code": "Demidekk 9938"}, "det": {"c": "#e0ddd2", "name": "Timeless", "code": "Demidekk 1024"}, "door": {"c": "#83413e", "name": "Vestlandsrød", "code": "Demidekk 2142"}}, {"name": "Leśna zieleń", "tag": "naturalny · wtapia się", "roof": {"c": "#74787b", "name": "Titansilber"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#737464", "name": "Herregårdsgrønn", "code": "Demidekk 8413"}, "det": {"c": "#cdc5b5", "name": "Blek Sand", "code": "Demidekk 1016"}, "door": {"c": "#b77b42", "name": "Staverngul", "code": "Demidekk 0152"}}, {"name": "Ciepła klasyka", "tag": "tradycyjny", "roof": {"c": "#ba6142", "name": "Naturrot"}, "win": {"c": "#45322E", "name": "Brąz czekoladowy", "code": "RAL 8017"}, "fac": {"c": "#f1efe5", "name": "Villahvit", "code": "Demidekk 1105"}, "det": {"c": "#7d7468", "name": "Vika", "code": "Demidekk 0546"}, "door": {"c": "#5a5a4d", "name": "Grønn Umbra", "code": "Demidekk 0745"}}, {"name": "Piaskowa natura", "tag": "ziemisty · przytulny", "roof": {"c": "#96543a", "name": "Kupferbraun"}, "win": {"c": "#403A3A", "name": "Szarobrązowy", "code": "RAL 8019"}, "fac": {"c": "#b7ad9c", "name": "Sandbeige", "code": "Demidekk 1939"}, "det": {"c": "#534b46", "name": "Tjærebrun", "code": "Demidekk 0175"}, "door": {"c": "#414b50", "name": "Dunkelblau", "code": "Demidekk 0730"}}, {"name": "Grafit + ciepłe drewno", "tag": "nowoczesny · bezpieczny", "roof": {"c": "#74787b", "name": "Titansilber"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#d8d1bf", "name": "Demi White", "code": "Demidekk 0731"}, "det": {"c": "#605d58", "name": "Labrador", "code": "Demidekk 1434"}, "door": {"c": "#6c3d3b", "name": "Mørk Rubin", "code": "Demidekk 2746"}}, {"name": "Grafit + głęboki błękit", "tag": "odważny akcent", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#414b50", "name": "Mountain Blue", "code": "Demidekk 0730"}, "det": {"c": "#f0efe9", "name": "Klassisk Hvit", "code": "Demidekk 9918"}, "door": {"c": "#e0b279", "name": "Skagengul", "code": "Demidekk 1124"}}, {"name": "Szwedzka czerwień", "tag": "biała stolarka · klasyka", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#F4F4EE", "name": "Biały", "code": "RAL 9010"}, "fac": {"c": "#6f433f", "name": "Farmer Red", "code": "Demidekk 2006"}, "det": {"c": "#f0efe9", "name": "Klassisk Hvit", "code": "Demidekk 9918"}, "door": {"c": "#414b50", "name": "Dunkelblau", "code": "Demidekk 0730"}}, {"name": "Zielony dom, biały akcent", "tag": "biała stolarka · ponadczasowy", "roof": {"c": "#74787b", "name": "Titansilber"}, "win": {"c": "#F6F6F6", "name": "Biały ruchu", "code": "RAL 9016"}, "fac": {"c": "#81887a", "name": "Stockholmsgrønn", "code": "Demidekk 7653"}, "det": {"c": "#f0efe9", "name": "Klassisk Hvit", "code": "Demidekk 9918"}, "door": {"c": "#494948", "name": "Dempet Sort", "code": "Demidekk 9938"}}, {"name": "Ciepła szarość", "tag": "szara stolarka · miękki, jasny", "roof": {"c": "#74787b", "name": "Titansilber"}, "win": {"c": "#D7D7D7", "name": "Jasnoszary", "code": "RAL 7035"}, "fac": {"c": "#e4e0d3", "name": "Mist", "code": "Demidekk 1376"}, "det": {"c": "#84817a", "name": "Grå Skifer", "code": "Demidekk 1462"}, "door": {"c": "#844940", "name": "Englischrot", "code": "Demidekk 0025"}}, {"name": "Grafitowa stolarka", "tag": "szara stolarka · chłodny monochrom", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#474A51", "name": "Szary grafitowy", "code": "RAL 7024"}, "fac": {"c": "#b5b5b1", "name": "Fog Mist", "code": "Demidekk 9930"}, "det": {"c": "#716f69", "name": "Front", "code": "Demidekk 1899"}, "door": {"c": "#804941", "name": "Villvin", "code": "Demidekk 0042"}}, {"name": "Zielony", "tag": "zgaszona oliwka", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#737464", "name": "Herregårdsgrønn", "code": "Demidekk 8413"}, "det": {"c": "#5a5a4d", "name": "Green Umber", "code": "Demidekk 0745"}, "door": {"c": "#6f433f", "name": "Husmannsrød", "code": "Demidekk 2006"}}, {"name": "Niebieski", "tag": "szaroniebieski, stonowany", "roof": {"c": "#74787b", "name": "Titansilber"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#677177", "name": "Delicate Blue", "code": "Demidekk 5445"}, "det": {"c": "#84817a", "name": "Grå Skifer", "code": "Demidekk 1462"}, "door": {"c": "#a8764d", "name": "Høststemning", "code": "Demidekk 1223"}}, {"name": "Morski", "tag": "głęboki petrol", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#414b50", "name": "Mountain Blue", "code": "Demidekk 0730"}, "det": {"c": "#6d797f", "name": "Kjønnrøk Dempet", "code": "Demidekk 4252"}, "door": {"c": "#c49f74", "name": "Muted Yellow", "code": "Demidekk 10168"}}, {"name": "Miedziany", "tag": "ciepła miedź / ruda", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#0A0A0D", "name": "Czarny głęboki", "code": "RAL 9005"}, "fac": {"c": "#a8764d", "name": "Høststemning", "code": "Demidekk 1223"}, "det": {"c": "#534b46", "name": "Tjærebrun", "code": "Demidekk 0175"}, "door": {"c": "#6d797f", "name": "Kjønnrøk Dempet", "code": "Demidekk 4252"}}, {"name": "Musztardowy", "tag": "przygaszona ochra", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#0A0A0D", "name": "Czarny głęboki", "code": "RAL 9005"}, "fac": {"c": "#c49f74", "name": "Muted Yellow", "code": "Demidekk 10168"}, "det": {"c": "#444241", "name": "Brown Black", "code": "Demidekk 0734"}, "door": {"c": "#6c3d3b", "name": "Mørk Rubin", "code": "Demidekk 2746"}}, {"name": "Szary kamienny", "tag": "łupek, chłodny", "roof": {"c": "#74787b", "name": "Titansilber"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#84817a", "name": "Grå Skifer", "code": "Demidekk 1462"}, "det": {"c": "#9e9a93", "name": "Contour", "code": "Demidekk 1378"}, "door": {"c": "#83413e", "name": "Vestlandsrød", "code": "Demidekk 2142"}}, {"name": "Czerwień + biel", "tag": "czerwony dach · klasyka", "roof": {"c": "#ba6142", "name": "Naturrot"}, "win": {"c": "#F4F4EE", "name": "Biały", "code": "RAL 9010"}, "fac": {"c": "#f1efe5", "name": "Villahvit", "code": "Demidekk 1105"}, "det": {"c": "#7d7468", "name": "Vika", "code": "Demidekk 0546"}, "door": {"c": "#414b50", "name": "Dunkelblau", "code": "Demidekk 0730"}}, {"name": "Czerwień + zieleń", "tag": "czerwony dach · alpejski", "roof": {"c": "#ba6142", "name": "Naturrot"}, "win": {"c": "#F4F4EE", "name": "Biały", "code": "RAL 9010"}, "fac": {"c": "#737464", "name": "Herregårdsgrønn", "code": "Demidekk 8413"}, "det": {"c": "#f0efe9", "name": "Klassisk Hvit", "code": "Demidekk 9918"}, "door": {"c": "#634645", "name": "Caput Mortum", "code": "Demidekk 2279"}}, {"name": "Czerwień nowocześnie", "tag": "czerwony dach · współczesny", "roof": {"c": "#a94f36", "name": "Rot engobiert"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#b5b5b1", "name": "Fog Mist", "code": "Demidekk 9930"}, "det": {"c": "#716f69", "name": "Front", "code": "Demidekk 1899"}, "door": {"c": "#e0b279", "name": "Skagengul", "code": "Demidekk 1124"}}, {"name": "Czerwień + piasek", "tag": "czerwony dach · ziemisty", "roof": {"c": "#a94f36", "name": "Rot engobiert"}, "win": {"c": "#403A3A", "name": "Szarobrązowy", "code": "RAL 8019"}, "fac": {"c": "#cfc0a4", "name": "Sanddyne", "code": "Demidekk 1859"}, "det": {"c": "#534b46", "name": "Tjærebrun", "code": "Demidekk 0175"}, "door": {"c": "#5a5a4d", "name": "Grønn Umbra", "code": "Demidekk 0745"}}, {"name": "Brąz + krem", "tag": "brązowy dach · przytulny", "roof": {"c": "#96543a", "name": "Kupferbraun"}, "win": {"c": "#45322E", "name": "Brąz czekoladowy", "code": "RAL 8017"}, "fac": {"c": "#efeadb", "name": "Perlehvit", "code": "Demidekk 10416"}, "det": {"c": "#7d7468", "name": "Vika", "code": "Demidekk 0546"}, "door": {"c": "#6d797f", "name": "Kjønnrøk Dempet", "code": "Demidekk 4252"}}, {"name": "Brąz + oliwka", "tag": "brązowy dach · natura", "roof": {"c": "#96543a", "name": "Kupferbraun"}, "win": {"c": "#403A3A", "name": "Szarobrązowy", "code": "RAL 8019"}, "fac": {"c": "#81887a", "name": "Stockholmsgrønn", "code": "Demidekk 7653"}, "det": {"c": "#5a5a4d", "name": "Green Umber", "code": "Demidekk 0745"}, "door": {"c": "#b77b42", "name": "Staverngul", "code": "Demidekk 0152"}}, {"name": "Czerń + kość słoniowa", "tag": "ciemny dach · jasna ściana", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#e5dac7", "name": "Antikkhvit", "code": "Demidekk 0343"}, "det": {"c": "#605d58", "name": "Labrador", "code": "Demidekk 1434"}, "door": {"c": "#83413e", "name": "Vestlandsrød", "code": "Demidekk 2142"}}, {"name": "Grafit + kremowy beż", "tag": "ciemny dach · neutralny", "roof": {"c": "#74787b", "name": "Titansilber"}, "win": {"c": "#474A51", "name": "Szary grafitowy", "code": "RAL 7024"}, "fac": {"c": "#c5bcaa", "name": "Natural Beige", "code": "Demidekk 1141"}, "det": {"c": "#605d58", "name": "Labrador", "code": "Demidekk 1434"}, "door": {"c": "#804941", "name": "Villvin", "code": "Demidekk 0042"}}, {"name": "Czerń + szałwia", "tag": "ciemny dach · szarozielony", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#989a89", "name": "Dewy Green", "code": "Demidekk 8426"}, "det": {"c": "#5a5a4d", "name": "Green Umber", "code": "Demidekk 0745"}, "door": {"c": "#6f433f", "name": "Husmannsrød", "code": "Demidekk 2006"}}, {"name": "Czerń + stalowy błękit", "tag": "ciemny dach · chłodny", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#6d797f", "name": "Kjønnrøk Dempet", "code": "Demidekk 4252"}, "det": {"c": "#9e9a93", "name": "Contour", "code": "Demidekk 1378"}, "door": {"c": "#e0b279", "name": "Skagengul", "code": "Demidekk 1124"}}, {"name": "Grafit + ciemna szarość", "tag": "ciemny dach · jasne okna", "roof": {"c": "#74787b", "name": "Titansilber"}, "win": {"c": "#D7D7D7", "name": "Jasnoszary", "code": "RAL 7035"}, "fac": {"c": "#716f69", "name": "Front", "code": "Demidekk 1899"}, "det": {"c": "#e0ddd2", "name": "Timeless", "code": "Demidekk 1024"}, "door": {"c": "#844940", "name": "Englischrot", "code": "Demidekk 0025"}}, {"name": "Czerń totalna", "tag": "ciemny dach · monochrom", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#0A0A0D", "name": "Czarny głęboki", "code": "RAL 9005"}, "fac": {"c": "#403e3b", "name": "Sort", "code": "Demidekk 0099"}, "det": {"c": "#9e9a93", "name": "Contour", "code": "Demidekk 1378"}, "door": {"c": "#b77b42", "name": "Staverngul", "code": "Demidekk 0152"}}, {"name": "Zieleń + piasek", "tag": "para Jotun · kontrast", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#737464", "name": "Herregårdsgrønn", "code": "Demidekk 8413"}, "det": {"c": "#cdc5b5", "name": "Blek Sand", "code": "Demidekk 1016"}, "door": {"c": "#6f433f", "name": "Husmannsrød", "code": "Demidekk 2006"}}, {"name": "Petrol + perłowa szarość", "tag": "para Jotun · stonowany", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#414b50", "name": "Mountain Blue", "code": "Demidekk 0730"}, "det": {"c": "#bebcb2", "name": "Antikkgrå", "code": "Demidekk 1973"}, "door": {"c": "#e0b279", "name": "Skagengul", "code": "Demidekk 1124"}}, {"name": "Stodolna czerwień + mgła", "tag": "para Jotun · odważny", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#6f433f", "name": "Farmer Red", "code": "Demidekk 2006"}, "det": {"c": "#e4e0d3", "name": "Mist", "code": "Demidekk 1376"}, "door": {"c": "#5a5a4d", "name": "Grønn Umbra", "code": "Demidekk 0745"}}, {"name": "Brąz + musztarda", "tag": "para Jotun · nieoczywisty", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#0A0A0D", "name": "Czarny głęboki", "code": "RAL 9005"}, "fac": {"c": "#534b46", "name": "Tjærebrun", "code": "Demidekk 0175"}, "det": {"c": "#c49f74", "name": "Muted Yellow", "code": "Demidekk 10168"}, "door": {"c": "#6d797f", "name": "Kjønnrøk Dempet", "code": "Demidekk 4252"}}, {"name": "Ciepła szarość + umbra", "tag": "para Jotun · odwrócony", "roof": {"c": "#74787b", "name": "Titansilber"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#bcb7a8", "name": "Balmy Grey", "code": "Demidekk 8558"}, "det": {"c": "#5a5a4d", "name": "Green Umber", "code": "Demidekk 0745"}, "door": {"c": "#b77b42", "name": "Staverngul", "code": "Demidekk 0152"}}, {"name": "Greige + biel jajeczna", "tag": "para Jotun · subtelny", "roof": {"c": "#74787b", "name": "Titansilber"}, "win": {"c": "#D7D7D7", "name": "Jasnoszary", "code": "RAL 7035"}, "fac": {"c": "#aaa091", "name": "Svolvær", "code": "Demidekk 1284"}, "det": {"c": "#efede2", "name": "Egg White", "code": "Demidekk 1001"}, "door": {"c": "#634645", "name": "Caput Mortum", "code": "Demidekk 2279"}}, {"name": "Jasnoszare okna", "tag": "RAL 7035 · najjaśniejsza", "roof": {"c": "#74787b", "name": "Titansilber"}, "win": {"c": "#D7D7D7", "name": "Jasnoszary", "code": "RAL 7035"}, "fac": {"c": "#81887a", "name": "Stockholmsgrønn", "code": "Demidekk 7653"}, "det": {"c": "#5a5a4d", "name": "Green Umber", "code": "Demidekk 0745"}, "door": {"c": "#844940", "name": "Englischrot", "code": "Demidekk 0025"}}, {"name": "Srebrne aluminium", "tag": "RAL 9006 · metaliczna", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#A5A8A6", "name": "Białe aluminium", "code": "RAL 9006"}, "fac": {"c": "#c5bcaa", "name": "Natural Beige", "code": "Demidekk 1141"}, "det": {"c": "#605d58", "name": "Labrador", "code": "Demidekk 1434"}, "door": {"c": "#414b50", "name": "Dunkelblau", "code": "Demidekk 0730"}}, {"name": "Szare aluminium", "tag": "RAL 9007 · metaliczna", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#8F8F8C", "name": "Szary aluminiowy", "code": "RAL 9007"}, "fac": {"c": "#6d797f", "name": "Kjønnrøk Dempet", "code": "Demidekk 4252"}, "det": {"c": "#9e9a93", "name": "Contour", "code": "Demidekk 1378"}, "door": {"c": "#a8764d", "name": "Høststemning", "code": "Demidekk 1223"}}, {"name": "Szarość umbry", "tag": "RAL 7022 · ciemna", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#4B4D46", "name": "Szary umbra", "code": "RAL 7022"}, "fac": {"c": "#e4e0d3", "name": "Mist", "code": "Demidekk 1376"}, "det": {"c": "#84817a", "name": "Grå Skifer", "code": "Demidekk 1462"}, "door": {"c": "#634645", "name": "Caput Mortum", "code": "Demidekk 2279"}}, {"name": "Grafitowa szarość", "tag": "RAL 7024 · ciemna", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#474A51", "name": "Szary grafitowy", "code": "RAL 7024"}, "fac": {"c": "#b5b5b1", "name": "Fog Mist", "code": "Demidekk 9930"}, "det": {"c": "#9e9a93", "name": "Contour", "code": "Demidekk 1378"}, "door": {"c": "#a8764d", "name": "Høststemning", "code": "Demidekk 1223"}}, {"name": "Czarnoszare okna", "tag": "RAL 7021 · najciemniejsza", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#2F3234", "name": "Czarnoszary", "code": "RAL 7021"}, "fac": {"c": "#e0ddd2", "name": "Timeless", "code": "Demidekk 1024"}, "det": {"c": "#716f69", "name": "Front", "code": "Demidekk 1899"}, "door": {"c": "#6c3d3b", "name": "Mørk Rubin", "code": "Demidekk 2746"}}, {"name": "Chłodny nordyk", "tag": "nieużyty ton · błękitna szarość", "roof": {"c": "#74787b", "name": "Titansilber"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#a7afb1", "name": "Nordic Blue", "code": "Demidekk 5556"}, "det": {"c": "#c9c7be", "name": "Villagrå", "code": "Demidekk 1069"}, "door": {"c": "#b77b42", "name": "Staverngul", "code": "Demidekk 0152"}}, {"name": "Mgła i szałwia", "tag": "nieużyty ton · zielonkawa mgła", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#ced2cd", "name": "Refleks", "code": "Demidekk 7043"}, "det": {"c": "#aaac9b", "name": "Lærdal", "code": "Demidekk 7053"}, "door": {"c": "#a8764d", "name": "Høststemning", "code": "Demidekk 1223"}}, {"name": "Ciepła antyk", "tag": "nieużyty ton · antyczna żółć", "roof": {"c": "#96543a", "name": "Kupferbraun"}, "win": {"c": "#45322E", "name": "Brąz czekoladowy", "code": "RAL 8017"}, "fac": {"c": "#d4b58b", "name": "Gul Antikk", "code": "Demidekk 1392"}, "det": {"c": "#cdbda5", "name": "Strand", "code": "Demidekk 1816"}, "door": {"c": "#6d797f", "name": "Kjønnrøk Dempet", "code": "Demidekk 4252"}}, {"name": "Fyn — jasna zieleń", "tag": "nieużyty ton · prawie biel", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#e4ddca", "name": "Fyn", "code": "Demidekk 1108"}, "det": {"c": "#909799", "name": "Duggblå", "code": "Demidekk 4710"}, "door": {"c": "#6c3d3b", "name": "Mørk Rubin", "code": "Demidekk 2746"}}, {"name": "Różana mgła", "tag": "nieużyty ton · pudrowy róż", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#cdb2a3", "name": "Mellomrosa", "code": "Demidekk 0239"}, "det": {"c": "#f3cf94", "name": "Demigul", "code": "Demidekk 1465"}, "door": {"c": "#5a5a4d", "name": "Grønn Umbra", "code": "Demidekk 0745"}}, {"name": "Perłowy błękit", "tag": "nieużyty ton · chłodna perła", "roof": {"c": "#74787b", "name": "Titansilber"}, "win": {"c": "#D7D7D7", "name": "Jasnoszary", "code": "RAL 7035"}, "fac": {"c": "#d4d3c8", "name": "Lys Antikkgrå", "code": "Demidekk 1391"}, "det": {"c": "#a7afb1", "name": "Nordic Blue", "code": "Demidekk 5556"}, "door": {"c": "#804941", "name": "Villvin", "code": "Demidekk 0042"}}, {"name": "Głęboki Duggblå", "tag": "nieużyty ton · nasycony błękit", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#909799", "name": "Duggblå", "code": "Demidekk 4710"}, "det": {"c": "#d4d3c8", "name": "Lys Antikkgrå", "code": "Demidekk 1391"}, "door": {"c": "#e0b279", "name": "Skagengul", "code": "Demidekk 1124"}}, {"name": "Delikatny burgund", "tag": "nieużyty ton · stonowana czerwień", "roof": {"c": "#74787b", "name": "Titansilber"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#6c3d3b", "name": "Mørk Rubin", "code": "Demidekk 2746"}, "det": {"c": "#c9c7be", "name": "Villagrå", "code": "Demidekk 1069"}, "door": {"c": "#6d797f", "name": "Kjønnrøk Dempet", "code": "Demidekk 4252"}}, {"name": "Villagrå + grafit", "tag": "nieużyty ton · chłodny duet", "roof": {"c": "#74787b", "name": "Titansilber"}, "win": {"c": "#474A51", "name": "Szary grafitowy", "code": "RAL 7024"}, "fac": {"c": "#c9c7be", "name": "Villagrå", "code": "Demidekk 1069"}, "det": {"c": "#d4d3c8", "name": "Lys Antikkgrå", "code": "Demidekk 1391"}, "door": {"c": "#a8764d", "name": "Høststemning", "code": "Demidekk 1223"}}, {"name": "Ciemny burgund", "tag": "nieużyty ton · mocna czerwień", "roof": {"c": "#2c2c2b", "name": "Schwarz matt"}, "win": {"c": "#383E42", "name": "Antracyt", "code": "RAL 7016"}, "fac": {"c": "#634645", "name": "Caput Mortum", "code": "Demidekk 2279"}, "det": {"c": "#716f69", "name": "Front", "code": "Demidekk 1899"}, "door": {"c": "#e0b279", "name": "Skagengul", "code": "Demidekk 1124"}}];
+const ROOFMAP = {'Kupferbraun':'kupferbraun','Naturrot':'naturrot','Rot engobiert':'rot',
+                 'Schwarz matt':'schwarz_matt','Titansilber':'titansilver'};
+const FAM = {white:'Białe',beige:'Beżowe',grey:'Szare',black:'Czarne',blue:'Niebieskie',
+             green:'Zielone',yellow:'Żółte',brown:'Brązowe',red:'Czerwone'};
+const FALLBACK = '#c9c3b8';               // for the 2 "not in chart" accents
+const byCode = Object.fromEntries(DATA.map(c=>[c.code,c]));
+const root = document.documentElement;
+
+/* ---------- favorites (persisted in localStorage) ---------- */
+const FAVKEY = 'jotun-favs';
+let favs = {sets:[], colors:[]};
+try{
+  const st = JSON.parse(localStorage.getItem(FAVKEY)||'{}');
+  if(Array.isArray(st.sets)) favs.sets = st.sets;
+  if(Array.isArray(st.colors)) favs.colors = st.colors;
+}catch(e){}
+let favOnly = false;
+function saveFavs(){ try{ localStorage.setItem(FAVKEY, JSON.stringify(favs)); }catch(e){} }
+function toggleFav(kind,id){
+  const arr = favs[kind], i = arr.indexOf(id);
+  if(i<0) arr.push(id); else arr.splice(i,1);
+  saveFavs(); updateFavBtn();
+}
+function updateFavBtn(){
+  const n = favs.sets.length + favs.colors.length;
+  document.getElementById('favToggle').textContent = '★ Ulubione' + (n ? ' · '+n : '');
+}
+function favStar(kind,id){
+  return `<button class="fav${favs[kind].includes(id)?' on':''}" title="Dodaj/usuń z ulubionych">★</button>`;
+}
+function wireFav(el,kind,id,rerender){
+  el.querySelector('.fav').onclick = e=>{
+    e.stopPropagation();
+    toggleFav(kind,id);
+    e.target.classList.toggle('on', favs[kind].includes(id));
+    if(favOnly) rerender();
+  };
+}
+
+/* ---------- scene painting ---------- */
+function accHex(a){ return a.hex || FALLBACK; }
+function codeNum(code){ return String(code).replace('Demidekk ',''); }
+function renderAcc(items){
+  const acc = document.getElementById('acc');
+  acc.innerHTML = '';
+  items.forEach(([role,a],i)=>{
+    const known = byCode[codeNum(a.code)];
+    const el = document.createElement('div');
+    el.className = 'a ' + (i===0 ? 'f' : 'd');
+    el.style.setProperty('--c', accHex(a));
+    el.innerHTML = `<div class="sw"></div><div class="r">${role}</div>
+        <div class="n">${a.name}</div>
+        <div class="c">${a.code}${a.hex?'':' · poza wachlarzem'}</div>`;
+    if(known) el.onclick = ()=>select(known.code);
+    else el.style.cursor='default';
+    acc.appendChild(el);
+  });
+}
+function paint(c){
+  root.style.setProperty('--a1', accHex(c.accents[0]));
+  root.style.setProperty('--a2', accHex(c.accents[1]));
+  document.querySelector('.wall').style.setProperty('--c', c.hex);
+  document.getElementById('selSw').style.setProperty('--c', c.hex);
+  document.getElementById('selN').textContent = c.name;
+  document.getElementById('selC').textContent = c.code + ' · ' + c.hex;
+  document.getElementById('selD').textContent = c.desc;
+  renderAcc([['Fascia (metal, góra)', c.accents[0]], ['Drzwi', c.accents[1]]]);
+  document.querySelectorAll('.chip').forEach(ch=>ch.classList.toggle('on', ch.dataset.code===c.code));
+}
+function select(code){
+  current = code; currentSet = null; paint(byCode[code]);
+  document.querySelectorAll('.setcard').forEach(el=>el.classList.remove('on'));
+}
+
+/* ---------- ready-made sets ---------- */
+function applySet(s){
+  const wcode = codeNum(s.fac.code), m = byCode[wcode];
+  document.querySelector('.wall').style.setProperty('--c', s.fac.c);
+  document.getElementById('selSw').style.setProperty('--c', s.fac.c);
+  document.getElementById('selN').textContent = m ? m.name : s.fac.name;
+  document.getElementById('selC').textContent = s.fac.code + ' · ' + s.fac.c;
+  document.getElementById('selD').textContent = s.name + ' — ' + s.tag;
+  root.style.setProperty('--a1', s.det.c);
+  root.style.setProperty('--a2', s.door.c);
+  renderAcc([['Fascia / opaski', {hex:s.det.c, name:s.det.name, code:s.det.code}],
+             ['Drzwi', {hex:s.door.c, name:s.door.name, code:s.door.code}]]);
+  current = m ? wcode : null;
+  document.querySelectorAll('.chip').forEach(ch=>ch.classList.toggle('on', !!m && ch.dataset.code===wcode));
+  const slug = ROOFMAP[s.roof.name];
+  if(slug){
+    const match = r=>r.file.includes('_'+slug+'.jpg');
+    let ri = ROOFS.findIndex(r=>r.model==='Karat XXL' && match(r));   // prefer Karat XXL
+    if(ri<0) ri = ROOFS.findIndex(match);                             // fall back to E 58 SL
+    if(ri>=0) selectRoof(ri);
+  }
+  const ral = (s.win.code.match(/\d{4}/)||[])[0];
+  if(ral){ const wi = WINS.findIndex(w=>w.ral===ral); if(wi>=0) selectWindow(ral); }
+  currentSet = s.name;
+  document.querySelectorAll('.setcard').forEach(el=>el.classList.toggle('on', el.dataset.name===s.name));
+}
+function renderSets(){
+  const box = document.getElementById('sets'); box.innerHTML = '';
+  const list = favOnly ? SETS.filter(s=>favs.sets.includes(s.name)) : SETS;
+  if(!list.length){
+    box.innerHTML = '<div class="empty">Brak ulubionych zestawów — najedź na kafelek i kliknij ★.</div>';
+    return;
+  }
+  list.forEach(s=>{
+    const el = document.createElement('div'); el.className = 'setcard';
+    el.dataset.name = s.name;
+    el.innerHTML = `<div class="bars">
+        <span style="background:${s.roof.c}" title="Dach: ${s.roof.name}"></span>
+        <span style="background:${s.fac.c}" title="Elewacja: ${s.fac.name}"></span>
+        <span style="background:${s.det.c}" title="Opaski: ${s.det.name}"></span>
+        <span style="background:${s.win.c}" title="Okna: ${s.win.name}"></span>
+        <span style="background:${s.door.c}" title="Drzwi: ${s.door.name}"></span>
+      </div>
+      <div class="nm">${s.name}</div><div class="tg">${s.tag}</div>${favStar('sets',s.name)}`;
+    if(s.name===currentSet) el.classList.add('on');
+    el.onclick = ()=>applySet(s);
+    wireFav(el,'sets',s.name,renderSets);
+    box.appendChild(el);
+  });
+}
+
+/* ---------- palette grid + tabs ---------- */
+let filter = 'all';
+function renderGrid(){
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  const list = DATA.filter(c=> (favOnly || filter==='all' || c.family===filter) && (!favOnly || favs.colors.includes(c.code)));
+  const cnt=document.getElementById('count'); if(cnt) cnt.textContent = '· ' + list.length;
+  if(favOnly && !list.length){
+    grid.innerHTML = '<div class="empty">Brak ulubionych kolorów — najedź na próbkę i kliknij ★.</div>';
+    return;
+  }
+  list.forEach(c=>{
+    const d = document.createElement('div');
+    d.className = 'chip'; d.dataset.code = c.code;
+    d.style.setProperty('--c', c.hex);
+    d.innerHTML = `<div class="sw"></div>
+      <div class="meta"><div class="n">${c.name}</div><div class="c">${c.code}</div></div>${favStar('colors',c.code)}`;
+    d.onclick = ()=>select(c.code);
+    wireFav(d,'colors',c.code,renderGrid);
+    if(c.code===current) d.classList.add('on');
+    grid.appendChild(d);
+  });
+}
+function renderTabs(){
+  const fams = [...new Set(DATA.map(c=>c.family))];
+  const order = ['white','beige','grey','black','blue','green','yellow','brown','red'];
+  fams.sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+  const tabs = document.getElementById('tabs');
+  const mk = (id,label)=>{
+    const b = document.createElement('button');
+    b.textContent = label; b.dataset.f = id;
+    if(id===filter) b.classList.add('on');
+    b.onclick = ()=>{ filter=id; renderTabs(); renderGrid(); };
+    tabs.appendChild(b);
+  };
+  tabs.innerHTML='';
+  mk('all','Wszystkie');
+  fams.forEach(f=>mk(f, FAM[f]||f));
+}
+
+/* ---------- roof picker (textures used as-is, colours preserved) ---------- */
+let roofSel = ROOFS.findIndex(r=>r.model==='Karat XXL' && /^Czerwień/.test(r.color));
+if(roofSel<0) roofSel = Math.max(0, ROOFS.findIndex(r=>/^Czerwień/.test(r.color)));
+function selectRoof(i){
+  roofSel = i; const r = ROOFS[i];
+  document.getElementById('roof').style.backgroundImage = `url('${r.file}')`;
+  document.getElementById('roofName').textContent = r.model + ' · ' + r.color;
+  document.querySelectorAll('.roofs .r').forEach((el,j)=>el.classList.toggle('on', j===i));
+}
+function renderRoofs(){
+  const box = document.getElementById('roofs'); box.innerHTML = '';
+  ROOFS.forEach((r,i)=>{
+    const el = document.createElement('div');
+    el.className = 'r'; el.style.backgroundImage = `url('${r.file}')`;
+    el.title = r.model + ' · ' + r.color;
+    el.onclick = ()=>selectRoof(i);
+    box.appendChild(el);
+  });
+}
+
+/* ---------- window picker ---------- */
+let winRal = '7016';                     // Anthracite grey (default)
+function selectWindow(ral){
+  winRal = ral;
+  const w = WINS.find(x=>x.ral===ral);
+  document.getElementById('winimg').src = w.file;
+  document.getElementById('winName').textContent = w.ral + ' · ' + w.name;
+  document.querySelectorAll('.wins .w').forEach(el=>el.classList.toggle('on', el.dataset.ral===ral));
+}
+function renderWindows(){
+  const box = document.getElementById('wins');
+  box.innerHTML = '';
+  WINS.forEach(w=>{
+    const el = document.createElement('div');
+    el.className = 'w'; el.dataset.ral = w.ral;
+    el.style.setProperty('--c', w.sw);
+    el.title = 'RAL ' + w.ral + ' ' + w.name;
+    el.onclick = ()=>selectWindow(w.ral);
+    box.appendChild(el);
+  });
+}
+
+/* ---------- controls ---------- */
+let view = 'sets';
+function updateView(){
+  document.querySelectorAll('#viewToggle button').forEach(x=>x.classList.toggle('on', !favOnly && x.dataset.v===view));
+  document.getElementById('favToggle').classList.toggle('on', favOnly);
+  document.getElementById('sets').style.display = (favOnly || view==='sets') ? '' : 'none';
+  document.getElementById('grid').style.display = (favOnly || view==='pal') ? 'grid' : 'none';
+  document.getElementById('tabs').style.display = (!favOnly && view==='pal') ? 'flex' : 'none';
+  document.getElementById('favSecSets').style.display = favOnly ? '' : 'none';
+  document.getElementById('favSecPal').style.display = favOnly ? '' : 'none';
+  renderSets(); renderGrid();
+}
+document.getElementById('viewToggle').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  view = b.dataset.v; favOnly = false;
+  updateView();
+});
+document.getElementById('tex').addEventListener('click',e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  root.style.setProperty('--tex', `url('facade/tex/${b.dataset.t}.jpg')`);
+  document.querySelectorAll('#tex button').forEach(x=>x.classList.toggle('on',x===b));
+});
+document.getElementById('light').addEventListener('input',e=>{
+  root.style.setProperty('--light', e.target.value/100);
+});
+document.getElementById('favToggle').addEventListener('click',()=>{
+  favOnly = !favOnly;
+  updateView();
+});
+document.getElementById('doorToggle').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  document.querySelector('.door').style.display = b.dataset.d==='1' ? '' : 'none';
+  document.querySelectorAll('#doorToggle button').forEach(x=>x.classList.toggle('on',x===b));
+});
+
+/* ---------- init ---------- */
+let current = '9918';                    // Klassisk Hvit
+let currentSet = null;
+renderTabs(); renderGrid(); renderWindows(); renderRoofs(); renderSets(); updateFavBtn();
+select(current); selectWindow(winRal); selectRoof(roofSel);
+</script>
