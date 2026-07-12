@@ -1,30 +1,65 @@
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Jotun Demidekk — symulator kolorów elewacji</title>
 <style>
   :root{
     --tex: url('facade/tex/horizontal.jpg');
     --light: 1;
-    --ink:#2a2824; --muted:#6f6a62; --line:#e2ddd4; --bg:#f4f2ee; --card:#fff;
+    --ink:#26241f; --muted:#6f6a62; --line:#e3ded5; --bg:#f5f3ee; --card:#fff;
     --a1:#bbb7ac; --a2:#9e9a93;
+    --pad: clamp(14px, 4vw, 28px);
+    --star:#e2a51f;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);line-height:1.5;-webkit-font-smoothing:antialiased}
-  header{padding:22px 26px 12px}
-  h1{font-size:1.55rem;margin:0 0 4px;font-weight:650;letter-spacing:-.01em}
-  header p{margin:0;color:var(--muted);font-size:.92rem;max-width:90ch}
-  .wrap{padding:8px 26px 60px}
+  button{font:inherit}
+  :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
-  /* ---- scene ---- */
-  .stage{display:grid;grid-template-columns:minmax(320px,800px) minmax(360px,1fr);gap:26px;align-items:start}
-  .stageL{position:sticky;top:14px}
-  .stageR{min-width:0}
-  @media(max-width:880px){
-    .stage{grid-template-columns:1fr}
-    .stageL{top:0;z-index:30;background:var(--bg);padding:8px 0 12px}
+  /* ---- header ---- */
+  .top{max-width:1460px;margin:0 auto;padding:14px var(--pad) 8px}
+  .top h1{margin:0;font-size:clamp(1.1rem, 1rem + 1vw, 1.5rem);font-weight:650;letter-spacing:-.01em}
+  .top p{margin:2px 0 0;color:var(--muted);font-size:.88rem}
+
+  /* ---- layout: 1 column on phones, preview + controls on desktop ----
+     Single-column flow is block, not grid: a sticky grid item is trapped
+     inside its own grid area, so it would never actually stick. */
+  .layout{max-width:1460px;margin:0 auto;padding:6px var(--pad) 70px}
+  .controls{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
+  @media(min-width:960px){
+    .layout{display:grid;grid-template-columns:minmax(430px,820px) minmax(380px,600px);
+      gap:32px;align-items:start}
+    .left{position:sticky;top:14px}
+    /* keep building + toolbar within the viewport so the whole left column can stick */
+    .building{max-width:min(100%, calc((100vh - 150px) / 0.92));margin-inline:auto}
+    .toolbar{margin-top:14px}
+  }
+  /* wide screens: let both columns breathe, grids gain extra columns */
+  @media(min-width:1700px){
+    .top,.layout,footer{max-width:1760px}
+    .layout{grid-template-columns:minmax(430px,940px) minmax(380px,760px)}
+  }
+  /* on phones the preview sticks to the top so colour changes stay visible while browsing */
+  @media(max-width:959.98px){
+    .left{display:contents}
+    .preview{position:sticky;top:0;z-index:40;background:var(--bg);
+      margin:0 calc(-1 * var(--pad));padding:6px var(--pad) 6px}
+    .preview::after{content:'';position:absolute;left:0;right:0;top:100%;height:16px;
+      background:linear-gradient(var(--bg), rgba(245,243,238,0));pointer-events:none}
+    .building{max-width:min(100%, 54vh);margin-inline:auto}
+    .toolbar{margin:12px 0 16px}
+  }
+  /* short landscape screens: preview and controls side by side */
+  @media(max-width:959.98px) and (max-height:520px){
+    .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px}
+    .left{display:block}
+    .preview{position:static;margin:0;padding:0;background:none}
+    .preview::after{content:none}
+    .building{max-width:100%}
+    .toolbar{margin:12px 0 0}
   }
 
+  /* ---- scene ---- */
   .building{position:relative;filter:brightness(var(--light))}
   .roof{width:100%;aspect-ratio:4.8;background-repeat:repeat-x;background-position:center bottom;
     background-size:auto 100%;border-radius:14px 14px 0 0;
@@ -48,54 +83,99 @@
     box-shadow:inset 0 0 0 1px rgba(0,0,0,.14);
     background:linear-gradient(105deg,rgba(255,255,255,.16),rgba(255,255,255,0) 45%,rgba(0,0,0,.10))}
 
-  /* ---- side panel ---- */
-  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;
-    container-type:inline-size}
-  .cols{display:grid;gap:0 30px;align-items:start}
-  @container (min-width:560px){
-    .cols{grid-template-columns:1fr 1fr}
-    .cols>div:last-child>.combo:first-child{border-top:0;margin-top:0;padding-top:4px}
-  }
-  .row{display:flex;gap:10px 22px;flex-wrap:wrap;margin-bottom:16px}
-  .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
-  .seg button{border:0;background:#fff;padding:8px 13px;font-size:.85rem;cursor:pointer;color:var(--muted)}
-  .seg button.on{background:var(--ink);color:#fff}
-  label.lbl{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:6px}
-  input[type=range]{width:100%}
-
-  .sel{display:flex;gap:14px;align-items:center;padding:4px 0 2px}
-  .bigsw{width:64px;height:64px;border-radius:11px;flex:0 0 auto;border:1px solid rgba(0,0,0,.08);
+  /* current colour badge floating over the wall */
+  .sel{position:absolute;left:10px;bottom:10px;z-index:5;display:flex;gap:10px;align-items:center;
+    max-width:min(78%, 360px);padding:6px 13px 6px 6px;border-radius:12px;
+    background:rgba(255,255,255,.86);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    box-shadow:0 2px 12px rgba(0,0,0,.22)}
+  .sel>div:last-child{min-width:0}
+  .bigsw{width:44px;height:44px;flex:0 0 auto;border-radius:9px;border:1px solid rgba(0,0,0,.10);
     background-color:var(--c);background-image:var(--tex);background-blend-mode:multiply;background-size:180%}
-  .sel .nm{font-weight:600;font-size:1.05rem}
-  .sel .cd{color:var(--muted);font-size:.85rem}
-  .sel .ds{color:var(--muted);font-size:.85rem;font-style:italic}
-  .combo{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
-  .combo h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 10px;font-weight:600}
-  .acc{display:flex;gap:12px}
-  .acc .a{flex:1;text-align:center;cursor:pointer;border-radius:10px;padding:6px;transition:.12s}
+  .sel .nm{font-weight:650;font-size:.92rem;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sel .cd{color:var(--muted);font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sel .ds{display:none;color:var(--muted);font-size:.74rem;font-style:italic;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media(min-width:640px){.sel .ds{display:block}}
+
+  /* ---- cards ---- */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;
+    container-type:inline-size}
+  .toolbar{padding:12px 16px}
+
+  /* collapsible detail settings (roof / window / accents) */
+  .detcard summary{cursor:pointer;font-weight:600;font-size:.9rem;list-style:none;
+    display:flex;align-items:center;gap:9px;user-select:none}
+  .detcard summary::-webkit-details-marker{display:none}
+  .detcard summary::before{content:'▸';color:var(--muted);transition:transform .15s}
+  .detcard[open] summary::before{transform:rotate(90deg)}
+  .detcard summary .hint{font-weight:400;font-size:.78rem;color:var(--muted);margin-left:auto}
+  .detcard[open] summary .hint{display:none}
+
+  .row{display:flex;gap:12px 20px;flex-wrap:wrap;align-items:flex-end}
+  label.lbl{font-size:.74rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;
+    display:block;margin-bottom:6px;font-weight:600}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+  .seg button{border:0;background:transparent;padding:8px 14px;min-height:40px;
+    font-size:.85rem;cursor:pointer;color:var(--muted)}
+  .seg button.on{background:var(--ink);color:#fff}
+  .grow{flex:1;min-width:160px;max-width:340px}
+  input[type=range]{width:100%;min-height:38px;margin:0;accent-color:var(--ink)}
+
+  .combo{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+  .combo h3{margin:0 0 10px;font-size:.76rem;font-weight:650;letter-spacing:.05em;
+    text-transform:uppercase;color:var(--muted)}
+  .combo h3 .val{text-transform:none;font-weight:400;letter-spacing:0}
+
+  /* two columns inside the card when it is wide enough */
+  @container (min-width:560px){
+    .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 26px;align-items:start}
+  }
+
+  /* recommended accents */
+  .acc{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+  .acc .a{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;
+    border:1px solid var(--line);border-radius:12px;padding:9px;cursor:pointer;transition:.12s;background:#fff}
   .acc .a:hover{background:var(--bg)}
-  .acc .sw{width:100%;height:46px;border-radius:8px;border:1px solid rgba(0,0,0,.08);
+  .acc .sw{grid-row:1/4;width:52px;height:52px;border-radius:10px;border:1px solid rgba(0,0,0,.08);
     background-color:var(--c);background-image:var(--tex);background-blend-mode:multiply;background-size:180%}
   .acc .a.f .sw{background-image:url('facade/tex/facia/facia.jpg?v=2');background-size:cover;background-position:center}
   .acc .a.d .sw{background-image:url('facade/tex/door/door.jpg');background-size:cover;background-position:center 35%}
-  .acc .r{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-  .acc .n{font-size:.82rem;font-weight:600;margin-top:2px}
-  .acc .c{font-size:.75rem;color:var(--muted)}
+  .acc .r{font-size:.66rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .acc .n{font-size:.85rem;font-weight:600;line-height:1.25}
+  .acc .c{font-size:.74rem;color:var(--muted)}
 
-  .roofs{display:flex;gap:8px;flex-wrap:wrap}
-  .roofs .r{width:42px;height:42px;border-radius:8px;cursor:pointer;background-size:cover;
+  /* roof / window swatch strips: horizontal scroll on phones, wrap on desktop */
+  .roofs,.wins{display:flex;gap:8px;overflow-x:auto;padding:4px 4px 8px;margin:0 -4px;
+    scrollbar-width:thin}
+  .roofs .r{flex:0 0 auto;width:46px;height:46px;border-radius:9px;cursor:pointer;background-size:cover;
     border:1px solid rgba(0,0,0,.12);transition:transform .1s}
-  .roofs .r:hover{transform:translateY(-2px)}
-  .roofs .r.on{outline:2px solid var(--ink);outline-offset:2px}
-
-  .wins{display:flex;gap:8px;flex-wrap:wrap}
-  .wins .w{width:34px;height:34px;border-radius:8px;cursor:pointer;background:var(--c);
+  .wins .w{flex:0 0 auto;width:40px;height:40px;border-radius:9px;cursor:pointer;background:var(--c);
     border:1px solid rgba(0,0,0,.12);transition:transform .1s}
-  .wins .w:hover{transform:translateY(-2px)}
-  .wins .w.on{outline:2px solid var(--ink);outline-offset:2px}
+  @media(hover:hover){
+    .roofs .r:hover,.wins .w:hover{transform:translateY(-2px)}
+  }
+  @media(min-width:960px){
+    .roofs,.wins{flex-wrap:wrap;overflow:visible}
+  }
+  .roofs .r.on,.wins .w.on{outline:2px solid var(--ink);outline-offset:2px}
 
-  /* ---- ready-made sets ---- */
-  .setgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  /* ---- browser: sets / palette ---- */
+  .palhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:2px 0 12px}
+  .palhead .seg{flex:1 1 auto}
+  .palhead .seg button{flex:1}
+  @media(min-width:640px){
+    .palhead .seg{flex:0 0 auto}
+    .palhead .seg button{flex:none}
+  }
+  #favToggle{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 13px;
+    min-height:40px;font-size:.85rem;cursor:pointer;color:var(--muted)}
+  #favToggle.on{background:var(--star);border-color:var(--star);color:#fff}
+  .tabs{display:flex;gap:6px;overflow-x:auto;flex-basis:100%;padding-bottom:4px;scrollbar-width:thin}
+  .tabs button{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:20px;
+    padding:6px 14px;min-height:36px;font-size:.82rem;cursor:pointer;color:var(--muted)}
+  .tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+  .setgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:10px}
   .setcard{position:relative;border:1px solid var(--line);border-radius:11px;overflow:hidden;cursor:pointer;
     background:#fff;padding-bottom:8px;transition:transform .1s,box-shadow .1s}
   .setcard:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(40,35,28,.12)}
@@ -105,53 +185,42 @@
   .setcard .nm{font-size:.83rem;font-weight:600;padding:0 9px;line-height:1.25}
   .setcard .tg{font-size:.72rem;color:var(--muted);padding:0 9px}
 
-  /* ---- favorites ---- */
-  .fav{position:absolute;top:6px;right:6px;width:26px;height:26px;border:0;border-radius:50%;
-    background:rgba(255,255,255,.9);box-shadow:0 1px 4px rgba(0,0,0,.2);cursor:pointer;
-    font-size:15px;line-height:1;color:#c4bdb0;display:grid;place-items:center;transition:.12s}
-  .fav.on{color:#e2a51f}
-  @media(hover:hover){
-    .fav{opacity:0}
-    .setcard:hover .fav,.chip:hover .fav,.fav.on{opacity:1}
-  }
-  #favToggle{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 13px;
-    font-size:.85rem;cursor:pointer;color:var(--muted)}
-  #favToggle.on{background:#e2a51f;border-color:#e2a51f;color:#fff}
-  .empty{grid-column:1/-1;color:var(--muted);font-size:.85rem;padding:6px 2px}
-  .favsec{margin:16px 0 9px;font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;
-    color:var(--muted);font-weight:600}
-
-  /* ---- palette ---- */
-  .palhead{display:flex;align-items:baseline;justify-content:space-between;margin:26px 0 12px;flex-wrap:wrap;gap:8px}
-  .palhead h2{font-size:1.05rem;margin:0;font-weight:600}
-  .tabs{display:flex;gap:6px;flex-wrap:wrap}
-  .tabs button{border:1px solid var(--line);background:#fff;border-radius:20px;padding:5px 13px;
-    font-size:.82rem;cursor:pointer;color:var(--muted)}
-  .tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px}
   .chip{position:relative;border:1px solid var(--line);border-radius:11px;overflow:hidden;cursor:pointer;background:#fff;
     transition:transform .1s, box-shadow .1s}
   .chip:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(40,35,28,.12)}
   .chip.on{outline:2px solid var(--ink);outline-offset:-2px}
-  .chip .sw{height:74px;background-color:var(--c);background-image:var(--tex);
+  .chip .sw{height:62px;background-color:var(--c);background-image:var(--tex);
     background-blend-mode:multiply;background-size:150%}
-  .chip .meta{padding:8px 9px}
-  .chip .n{font-size:.82rem;font-weight:600;line-height:1.25}
-  .chip .c{font-size:.72rem;color:var(--muted)}
-  footer{padding:0 26px 40px;color:var(--muted);font-size:.78rem;max-width:120ch}
+  .chip .meta{padding:7px 9px 8px}
+  .chip .n{font-size:.8rem;font-weight:600;line-height:1.25}
+  .chip .c{font-size:.7rem;color:var(--muted)}
+
+  /* ---- favorites ---- */
+  .fav{position:absolute;top:6px;right:6px;width:28px;height:28px;border:0;border-radius:50%;
+    background:rgba(255,255,255,.9);box-shadow:0 1px 4px rgba(0,0,0,.2);cursor:pointer;
+    font-size:16px;line-height:1;color:#c4bdb0;display:grid;place-items:center;transition:.12s}
+  .fav.on{color:var(--star)}
+  @media(hover:hover){
+    .fav{opacity:0}
+    .setcard:hover .fav,.chip:hover .fav,.fav.on{opacity:1}
+  }
+  .empty{grid-column:1/-1;color:var(--muted);font-size:.85rem;padding:6px 2px}
+  .favsec{margin:14px 0 9px;font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;
+    color:var(--muted);font-weight:600}
+
+  footer{max-width:1460px;margin:0 auto;padding:0 var(--pad) 46px;color:var(--muted);font-size:.78rem}
   footer code{background:#fff;border:1px solid var(--line);padding:1px 5px;border-radius:5px}
 </style>
 
-<header>
+<header class="top">
   <h1>Jotun Demidekk — symulator kolorów elewacji</h1>
-  <p>Kliknij kolor, aby „pomalować” elewację. Ściana, deski narożne, opaski okna i drzwi
-     korzystają z zestawień rekomendowanych przez Jotun (kolor główny + 2 dopasowane). Faktura
-     jest zachowana dzięki mieszaniu <em>multiply</em> na neutralnej teksturze desek.</p>
+  <p>Kliknij kolor lub gotowy zestaw, aby „pomalować” elewację — podgląd zostaje na ekranie podczas przeglądania.</p>
 </header>
 
-<div class="wrap">
-  <div class="stage">
-    <div class="stageL">
+<main class="layout">
+  <section class="left">
+    <div class="preview" aria-label="Podgląd budynku">
       <div class="building">
         <div class="roof" id="roof"></div>
         <div class="scene" id="scene">
@@ -160,12 +229,19 @@
           <div class="door"></div>
           <img class="winimg" id="winimg" alt="okno">
           <div class="sun"></div>
+          <div class="sel">
+            <div class="bigsw" id="selSw"></div>
+            <div>
+              <div class="nm" id="selN">—</div>
+              <div class="cd" id="selC"></div>
+              <div class="ds" id="selD"></div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
 
-    <div class="stageR">
-    <div class="panel">
+    <div class="card toolbar">
       <div class="row">
         <div>
           <label class="lbl">Faktura desek</label>
@@ -181,64 +257,59 @@
             <button data-d="0">Ukryj</button>
           </div>
         </div>
-        <div style="flex:1;min-width:170px;max-width:320px">
+        <div class="grow">
           <label class="lbl">Oświetlenie</label>
           <input type="range" id="light" min="80" max="118" value="100">
         </div>
       </div>
+    </div>
+  </section>
 
+  <section class="controls">
+    <details class="card detcard">
+      <summary>Dach, okno i zestawienie akcentów <span class="hint">rozwiń, aby dopasować</span></summary>
       <div class="cols">
         <div>
-          <div class="sel">
-            <div class="bigsw" id="selSw"></div>
-            <div>
-              <div class="nm" id="selN">—</div>
-              <div class="cd" id="selC"></div>
-              <div class="ds" id="selD"></div>
-            </div>
-          </div>
-
           <div class="combo">
             <h3>Rekomendowane zestawienie</h3>
             <div class="acc" id="acc"></div>
           </div>
         </div>
-
         <div>
           <div class="combo">
-            <h3>Dach — dachówka Erlus <span id="roofName" style="text-transform:none;font-weight:400"></span></h3>
+            <h3>Dach — dachówka Erlus <span class="val" id="roofName"></span></h3>
             <div class="roofs" id="roofs"></div>
           </div>
-
           <div class="combo">
-            <h3>Okno — profil aluminiowy RAL <span id="winName" style="text-transform:none;font-weight:400"></span></h3>
+            <h3>Okno — profil aluminiowy RAL <span class="val" id="winName"></span></h3>
             <div class="wins" id="wins"></div>
           </div>
         </div>
       </div>
-    </div>
+    </details>
 
-    <div class="palhead">
-      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <div class="browse">
+      <div class="palhead">
         <div class="seg" id="viewToggle">
-          <button data-v="sets" class="on">Gotowe zestawy · 50</button>
-          <button data-v="pal">Paleta Jotun · 72</button>
+          <button data-v="sets" class="on">Zestawy · 50</button>
+          <button data-v="pal">Paleta · 72</button>
         </div>
         <button id="favToggle" title="Pokaż tylko ulubione">★ Ulubione</button>
+        <div class="tabs" id="tabs" style="display:none"></div>
       </div>
-      <div class="tabs" id="tabs" style="display:none"></div>
+      <div class="favsec" id="favSecSets" style="display:none">Zestawy</div>
+      <div class="setgrid" id="sets"></div>
+      <div class="favsec" id="favSecPal" style="display:none">Kolory Jotun</div>
+      <div class="grid" id="grid" style="display:none"></div>
     </div>
-    <div class="favsec" id="favSecSets" style="display:none">Zestawy</div>
-    <div class="setgrid" id="sets"></div>
-    <div class="favsec" id="favSecPal" style="display:none">Kolory Jotun</div>
-    <div class="grid" id="grid" style="display:none"></div>
-    </div>
-  </div>
-</div>
+  </section>
+</main>
 
 <footer>
-  Kolory zbliżone (hex próbkowany z oficjalnego wachlarza) — rzeczywisty odcień zależy od podłoża,
-  liczby warstw i światła. Zawsze potwierdź na próbniku Jotun. Kolory oznaczone
+  Ściana, deski narożne, opaski okna i drzwi korzystają z zestawień rekomendowanych przez Jotun
+  (kolor główny + 2 dopasowane); faktura jest zachowana dzięki mieszaniu <em>multiply</em> na neutralnej
+  teksturze desek. Kolory zbliżone (hex próbkowany z oficjalnego wachlarza) — rzeczywisty odcień zależy
+  od podłoża, liczby warstw i światła. Zawsze potwierdź na próbniku Jotun. Kolory oznaczone
   <code>poza wachlarzem</code> nie miały podanego hexa. Okno to realny profil aluminiowy w kolorze
   RAL (grafiki producenta) — niezależny od farby Jotun na ścianie i opaskach. Pliki: <code>facade/tex/</code>.
 </footer>

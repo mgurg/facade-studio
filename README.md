@@ -21,7 +21,9 @@ Otwórz `index.html` w przeglądarce — to wszystko.
 ## Struktura
 
 ```
-index.html          # cała aplikacja (HTML + CSS + JS + dane kolorów)
+index.html          # markup + style
+data.js             # dane: paleta Jotun, zestawy, dachówki, profile RAL
+app.js              # logika aplikacji
 facade/tex/         # tekstury: deski, fascia, drzwi, dachówki, profile okienne
 facade/tex/win/_orig/  # oryginalne rendery okien (źródło do regeneracji szyby)
 ```
