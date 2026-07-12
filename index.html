@@ -17,9 +17,13 @@
   :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
   /* ---- header ---- */
-  .top{max-width:1460px;margin:0 auto;padding:14px var(--pad) 8px}
+  .top{max-width:1460px;margin:0 auto;padding:14px var(--pad) 8px;
+    display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}
+  .top .tt{flex:1;min-width:220px}
   .top h1{margin:0;font-size:clamp(1.1rem, 1rem + 1vw, 1.5rem);font-weight:650;letter-spacing:-.01em}
   .top p{margin:2px 0 0;color:var(--muted);font-size:.88rem}
+  #lang{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px;
+    min-height:40px;font:inherit;font-size:.85rem;color:var(--ink);cursor:pointer}
 
   /* ---- layout: 1 column on phones, preview + controls on desktop ----
      Single-column flow is block, not grid: a sticky grid item is trapped
@@ -214,20 +218,23 @@
 </style>
 
 <header class="top">
-  <h1>Jotun Demidekk — symulator kolorów elewacji</h1>
-  <p>Kliknij kolor lub gotowy zestaw, aby „pomalować” elewację — podgląd zostaje na ekranie podczas przeglądania.</p>
+  <div class="tt">
+    <h1 data-i18n="title">Jotun Demidekk — symulator kolorów elewacji</h1>
+    <p data-i18n="subtitle">Kliknij kolor lub gotowy zestaw, aby „pomalować” elewację — podgląd zostaje na ekranie podczas przeglądania.</p>
+  </div>
+  <select id="lang" aria-label="Language"></select>
 </header>
 
 <main class="layout">
   <section class="left">
-    <div class="preview" aria-label="Podgląd budynku">
+    <div class="preview" aria-label="Podgląd budynku" data-i18n-aria="previewAria">
       <div class="building">
         <div class="roof" id="roof"></div>
         <div class="scene" id="scene">
           <div class="wall surface"></div>
           <div class="fascia"></div>
-          <div class="door"></div>
-          <img class="winimg" id="winimg" alt="okno">
+          <div class="door" style="display:none"></div>
+          <img class="winimg" id="winimg" alt="okno" data-i18n-alt="windowAlt">
           <div class="sun"></div>
           <div class="sel">
             <div class="bigsw" id="selSw"></div>
@@ -244,21 +251,21 @@
     <div class="card toolbar">
       <div class="row">
         <div>
-          <label class="lbl">Faktura desek</label>
+          <label class="lbl" data-i18n="texture">Faktura desek</label>
           <div class="seg" id="tex">
-            <button data-t="vertical">Pionowa</button>
-            <button data-t="horizontal" class="on">Pozioma</button>
+            <button data-t="vertical" data-i18n="vertical">Pionowa</button>
+            <button data-t="horizontal" class="on" data-i18n="horizontal">Pozioma</button>
           </div>
         </div>
         <div>
-          <label class="lbl">Drzwi</label>
+          <label class="lbl" data-i18n="door">Drzwi</label>
           <div class="seg" id="doorToggle">
-            <button data-d="1" class="on">Pokaż</button>
-            <button data-d="0">Ukryj</button>
+            <button data-d="1" data-i18n="show">Pokaż</button>
+            <button data-d="0" class="on" data-i18n="hide">Ukryj</button>
           </div>
         </div>
         <div class="grow">
-          <label class="lbl">Oświetlenie</label>
+          <label class="lbl" data-i18n="light">Oświetlenie</label>
           <input type="range" id="light" min="80" max="118" value="100">
         </div>
       </div>
@@ -267,21 +274,21 @@
 
   <section class="controls">
     <details class="card detcard">
-      <summary>Dach, okno i zestawienie akcentów <span class="hint">rozwiń, aby dopasować</span></summary>
+      <summary><span data-i18n="detailsSummary">Dach, okno i zestawienie akcentów</span> <span class="hint" data-i18n="detailsHint">rozwiń, aby dopasować</span></summary>
       <div class="cols">
         <div>
           <div class="combo">
-            <h3>Rekomendowane zestawienie</h3>
+            <h3 data-i18n="recommended">Rekomendowane zestawienie</h3>
             <div class="acc" id="acc"></div>
           </div>
         </div>
         <div>
           <div class="combo">
-            <h3>Dach — dachówka Erlus <span class="val" id="roofName"></span></h3>
+            <h3><span data-i18n="roofHeading">Dach — dachówka Erlus</span> <span class="val" id="roofName"></span></h3>
             <div class="roofs" id="roofs"></div>
           </div>
           <div class="combo">
-            <h3>Okno — profil aluminiowy RAL <span class="val" id="winName"></span></h3>
+            <h3><span data-i18n="windowHeading">Okno — profil aluminiowy RAL</span> <span class="val" id="winName"></span></h3>
             <div class="wins" id="wins"></div>
           </div>
         </div>
@@ -294,18 +301,18 @@
           <button data-v="sets" class="on">Zestawy · 50</button>
           <button data-v="pal">Paleta · 72</button>
         </div>
-        <button id="favToggle" title="Pokaż tylko ulubione">★ Ulubione</button>
+        <button id="favToggle" title="Pokaż tylko ulubione" data-i18n-title="favToggleTitle">★ Ulubione</button>
         <div class="tabs" id="tabs" style="display:none"></div>
       </div>
-      <div class="favsec" id="favSecSets" style="display:none">Zestawy</div>
+      <div class="favsec" id="favSecSets" style="display:none" data-i18n="sets">Zestawy</div>
       <div class="setgrid" id="sets"></div>
-      <div class="favsec" id="favSecPal" style="display:none">Kolory Jotun</div>
+      <div class="favsec" id="favSecPal" style="display:none" data-i18n="jotunColors">Kolory Jotun</div>
       <div class="grid" id="grid" style="display:none"></div>
     </div>
   </section>
 </main>
 
-<footer>
+<footer data-i18n-html="footer">
   Ściana, deski narożne, opaski okna i drzwi korzystają z zestawień rekomendowanych przez Jotun
   (kolor główny + 2 dopasowane); faktura jest zachowana dzięki mieszaniu <em>multiply</em> na neutralnej
   teksturze desek. Kolory zbliżone (hex próbkowany z oficjalnego wachlarza) — rzeczywisty odcień zależy
@@ -314,5 +321,6 @@
   RAL (grafiki producenta) — niezależny od farby Jotun na ścianie i opaskach. Pliki: <code>facade/tex/</code>.
 </footer>
 
+<script src="i18n.js"></script>
 <script src="data.js"></script>
 <script src="app.js"></script>

@@ -19,10 +19,10 @@ function toggleFav(kind,id){
 }
 function updateFavBtn(){
   const n = favs.sets.length + favs.colors.length;
-  document.getElementById('favToggle').textContent = '★ Ulubione' + (n ? ' · '+n : '');
+  document.getElementById('favToggle').textContent = '★ ' + t('favorites') + (n ? ' · '+n : '');
 }
 function favStar(kind,id){
-  return `<button class="fav${favs[kind].includes(id)?' on':''}" title="Dodaj/usuń z ulubionych">★</button>`;
+  return `<button class="fav${favs[kind].includes(id)?' on':''}" title="${t('favAddRemove')}">★</button>`;
 }
 function wireFav(el,kind,id,rerender){
   el.querySelector('.fav').onclick = e=>{
@@ -46,7 +46,7 @@ function renderAcc(items){
     el.style.setProperty('--c', accHex(a));
     el.innerHTML = `<div class="sw"></div><div class="r">${role}</div>
         <div class="n">${a.name}</div>
-        <div class="c">${a.code}${a.hex?'':' · poza wachlarzem'}</div>`;
+        <div class="c">${a.code}${a.hex?'':' · '+t('offChart')}</div>`;
     if(known) el.onclick = ()=>select(known.code);
     else el.style.cursor='default';
     acc.appendChild(el);
@@ -60,7 +60,7 @@ function paint(c){
   document.getElementById('selN').textContent = c.name;
   document.getElementById('selC').textContent = c.code + ' · ' + c.hex;
   document.getElementById('selD').textContent = c.desc;
-  renderAcc([['Fascia (metal, góra)', c.accents[0]], ['Drzwi', c.accents[1]]]);
+  renderAcc([[t('roleFascia'), c.accents[0]], [t('door'), c.accents[1]]]);
   document.querySelectorAll('.chip').forEach(ch=>ch.classList.toggle('on', ch.dataset.code===c.code));
 }
 function select(code){
@@ -75,11 +75,12 @@ function applySet(s){
   document.getElementById('selSw').style.setProperty('--c', s.fac.c);
   document.getElementById('selN').textContent = m ? m.name : s.fac.name;
   document.getElementById('selC').textContent = s.fac.code + ' · ' + s.fac.c;
-  document.getElementById('selD').textContent = s.name + ' — ' + s.tag;
+  const ts = tSet(s);
+  document.getElementById('selD').textContent = ts.name + ' — ' + ts.tag;
   root.style.setProperty('--a1', s.det.c);
   root.style.setProperty('--a2', s.door.c);
-  renderAcc([['Fascia / opaski', {hex:s.det.c, name:s.det.name, code:s.det.code}],
-             ['Drzwi', {hex:s.door.c, name:s.door.name, code:s.door.code}]]);
+  renderAcc([[t('roleFasciaTrim'), {hex:s.det.c, name:s.det.name, code:s.det.code}],
+             [t('door'), {hex:s.door.c, name:s.door.name, code:s.door.code}]]);
   current = m ? wcode : null;
   document.querySelectorAll('.chip').forEach(ch=>ch.classList.toggle('on', !!m && ch.dataset.code===wcode));
   const slug = ROOFMAP[s.roof.name];
@@ -98,20 +99,22 @@ function renderSets(){
   const box = document.getElementById('sets'); box.innerHTML = '';
   const list = favOnly ? SETS.filter(s=>favs.sets.includes(s.name)) : SETS;
   if(!list.length){
-    box.innerHTML = '<div class="empty">Brak ulubionych zestawów — najedź na kafelek i kliknij ★.</div>';
+    box.innerHTML = `<div class="empty">${t('emptySets')}</div>`;
     return;
   }
   list.forEach(s=>{
     const el = document.createElement('div'); el.className = 'setcard';
     el.dataset.name = s.name;
+    const ts = tSet(s);
+    const winName = tWin((s.win.code.match(/\d{4}/)||[])[0], s.win.name);
     el.innerHTML = `<div class="bars">
-        <span style="background:${s.roof.c}" title="Dach: ${s.roof.name}"></span>
-        <span style="background:${s.fac.c}" title="Elewacja: ${s.fac.name}"></span>
-        <span style="background:${s.det.c}" title="Opaski: ${s.det.name}"></span>
-        <span style="background:${s.win.c}" title="Okna: ${s.win.name}"></span>
-        <span style="background:${s.door.c}" title="Drzwi: ${s.door.name}"></span>
+        <span style="background:${s.roof.c}" title="${t('barRoof')}: ${s.roof.name}"></span>
+        <span style="background:${s.fac.c}" title="${t('barFacade')}: ${s.fac.name}"></span>
+        <span style="background:${s.det.c}" title="${t('barTrim')}: ${s.det.name}"></span>
+        <span style="background:${s.win.c}" title="${t('barWindows')}: ${winName}"></span>
+        <span style="background:${s.door.c}" title="${t('door')}: ${s.door.name}"></span>
       </div>
-      <div class="nm">${s.name}</div><div class="tg">${s.tag}</div>${favStar('sets',s.name)}`;
+      <div class="nm">${ts.name}</div><div class="tg">${ts.tag}</div>${favStar('sets',s.name)}`;
     if(s.name===currentSet) el.classList.add('on');
     el.onclick = ()=>applySet(s);
     wireFav(el,'sets',s.name,renderSets);
@@ -127,7 +130,7 @@ function renderGrid(){
   const list = DATA.filter(c=> (favOnly || filter==='all' || c.family===filter) && (!favOnly || favs.colors.includes(c.code)));
   const cnt=document.getElementById('count'); if(cnt) cnt.textContent = '· ' + list.length;
   if(favOnly && !list.length){
-    grid.innerHTML = '<div class="empty">Brak ulubionych kolorów — najedź na próbkę i kliknij ★.</div>';
+    grid.innerHTML = `<div class="empty">${t('emptyColors')}</div>`;
     return;
   }
   list.forEach(c=>{
@@ -155,8 +158,8 @@ function renderTabs(){
     tabs.appendChild(b);
   };
   tabs.innerHTML='';
-  mk('all','Wszystkie');
-  fams.forEach(f=>mk(f, FAM[f]||f));
+  mk('all',t('all'));
+  fams.forEach(f=>mk(f, tFam(f)));
 }
 
 /* ---------- roof picker (textures used as-is, colours preserved) ---------- */
@@ -165,7 +168,7 @@ if(roofSel<0) roofSel = Math.max(0, ROOFS.findIndex(r=>/^Czerwień/.test(r.color
 function selectRoof(i){
   roofSel = i; const r = ROOFS[i];
   document.getElementById('roof').style.backgroundImage = `url('${r.file}')`;
-  document.getElementById('roofName').textContent = r.model + ' · ' + r.color;
+  document.getElementById('roofName').textContent = r.model + ' · ' + tRoofColor(r.color);
   document.querySelectorAll('.roofs .r').forEach((el,j)=>el.classList.toggle('on', j===i));
 }
 function renderRoofs(){
@@ -173,7 +176,7 @@ function renderRoofs(){
   ROOFS.forEach((r,i)=>{
     const el = document.createElement('div');
     el.className = 'r'; el.style.backgroundImage = `url('${r.file}')`;
-    el.title = r.model + ' · ' + r.color;
+    el.title = r.model + ' · ' + tRoofColor(r.color);
     el.onclick = ()=>selectRoof(i);
     box.appendChild(el);
   });
@@ -185,7 +188,7 @@ function selectWindow(ral){
   winRal = ral;
   const w = WINS.find(x=>x.ral===ral);
   document.getElementById('winimg').src = w.file;
-  document.getElementById('winName').textContent = w.ral + ' · ' + w.name;
+  document.getElementById('winName').textContent = w.ral + ' · ' + tWin(w.ral, w.name);
   document.querySelectorAll('.wins .w').forEach(el=>el.classList.toggle('on', el.dataset.ral===ral));
 }
 function renderWindows(){
@@ -195,7 +198,7 @@ function renderWindows(){
     const el = document.createElement('div');
     el.className = 'w'; el.dataset.ral = w.ral;
     el.style.setProperty('--c', w.sw);
-    el.title = 'RAL ' + w.ral + ' ' + w.name;
+    el.title = 'RAL ' + w.ral + ' ' + tWin(w.ral, w.name);
     el.onclick = ()=>selectWindow(w.ral);
     box.appendChild(el);
   });
@@ -239,5 +242,7 @@ document.getElementById('doorToggle').addEventListener('click',e=>{
 /* ---------- init ---------- */
 let current = '9918';                    // Klassisk Hvit
 let currentSet = null;
+document.querySelector('#viewToggle [data-v="sets"]').textContent = t('sets') + ' · ' + SETS.length;
+document.querySelector('#viewToggle [data-v="pal"]').textContent = t('palette') + ' · ' + DATA.length;
 renderTabs(); renderGrid(); renderWindows(); renderRoofs(); renderSets(); updateFavBtn();
 select(current); selectWindow(winRal); selectRoof(roofSel);
