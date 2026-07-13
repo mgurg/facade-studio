@@ -52,6 +52,32 @@ function renderAcc(items){
     acc.appendChild(el);
   });
 }
+/* desktop-only hex strip in the badge: facade + both supporting colours, click to copy */
+function copyText(s){
+  if(navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(s);
+  return new Promise(res=>{
+    const ta = document.createElement('textarea');
+    ta.value = s; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove(); res();
+  });
+}
+function renderSelHex(items){
+  const box = document.getElementById('selHex');
+  box.innerHTML = '';
+  items.forEach(([label,hex,sw])=>{
+    const el = document.createElement(hex ? 'button' : 'span');
+    el.innerHTML = `<i style="--c:${sw}"></i><em>${label} ${hex || t('offChart')}</em>`;
+    if(hex){
+      el.type = 'button'; el.title = t('copyHex');
+      el.onclick = ()=>copyText(hex).then(()=>{
+        const em = el.querySelector('em');
+        em.textContent = '✓ ' + t('copied');
+        setTimeout(()=>{ em.textContent = `${label} ${hex}`; }, 1100);
+      });
+    }
+    box.appendChild(el);
+  });
+}
 function paint(c){
   root.style.setProperty('--a1', accHex(c.accents[0]));
   root.style.setProperty('--a2', accHex(c.accents[1]));
@@ -61,6 +87,9 @@ function paint(c){
   document.getElementById('selC').textContent = c.code + ' · ' + c.hex;
   document.getElementById('selD').textContent = c.desc;
   renderAcc([[t('roleFascia'), c.accents[0]], [t('door'), c.accents[1]]]);
+  renderSelHex([[t('barFacade'), c.hex, c.hex],
+                [t('barTrim'), c.accents[0].hex, accHex(c.accents[0])],
+                [t('door'), c.accents[1].hex, accHex(c.accents[1])]]);
   document.querySelectorAll('.chip').forEach(ch=>ch.classList.toggle('on', ch.dataset.code===c.code));
 }
 function select(code){
@@ -81,6 +110,9 @@ function applySet(s){
   root.style.setProperty('--a2', s.door.c);
   renderAcc([[t('roleFasciaTrim'), {hex:s.det.c, name:s.det.name, code:s.det.code}],
              [t('door'), {hex:s.door.c, name:s.door.name, code:s.door.code}]]);
+  renderSelHex([[t('barFacade'), s.fac.c, s.fac.c],
+                [t('barTrim'), s.det.c, s.det.c],
+                [t('door'), s.door.c, s.door.c]]);
   current = m ? wcode : null;
   document.querySelectorAll('.chip').forEach(ch=>ch.classList.toggle('on', !!m && ch.dataset.code===wcode));
   const slug = ROOFMAP[s.roof.name];
