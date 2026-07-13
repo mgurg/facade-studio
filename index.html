@@ -100,6 +100,19 @@
   .sel .ds{display:none;color:var(--muted);font-size:.74rem;font-style:italic;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   @media(min-width:640px){.sel .ds{display:block}}
+  /* desktop: hex codes of both supporting colours next to the facade hex */
+  .sel .hx{display:none}
+  @media(min-width:960px){
+    .sel{max-width:min(78%, 430px)}
+    .sel .hx{display:flex;gap:4px 12px;flex-wrap:wrap;margin-top:3px;
+      color:var(--muted);font-size:.72rem;font-variant-numeric:tabular-nums}
+    .sel .hx span,.sel .hx button{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+    .sel .hx button{border:0;background:transparent;padding:0;color:inherit;font:inherit;cursor:pointer}
+    .sel .hx button:hover em{color:var(--ink);text-decoration:underline}
+    .sel .hx em{font-style:normal}
+    .sel .hx i{width:10px;height:10px;border-radius:3px;flex:0 0 auto;
+      border:1px solid rgba(0,0,0,.15);background:var(--c)}
+  }
 
   /* ---- cards ---- */
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;
@@ -242,6 +255,7 @@
               <div class="nm" id="selN">—</div>
               <div class="cd" id="selC"></div>
               <div class="ds" id="selD"></div>
+              <div class="hx" id="selHex"></div>
             </div>
           </div>
         </div>
