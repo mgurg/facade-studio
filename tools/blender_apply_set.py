@@ -385,17 +385,6 @@ def fix_grass_materials():
     """Korekta prześwietlonego trawnika (idempotentnie): przyciemniony i nasycony
     diffuse z "łatami" z Noise (zamiast jednolitego dywanu), pełny Roughness
     (oryginał ma mapę połysku wpiętą w Roughness bez odwrócenia), niski Specular."""
-    # FLOORS ma pusty pierwszy slot materiału, a używa go płaski wierzch skarpy
-    # przy tarasie — bez uzupełnienia renderuje się domyślną szarością i nie
-    # przyjmuje źdźbeł (filtr "czy to trawa" go odrzuca)
-    floors = bpy.data.objects.get("FLOORS")
-    if floors is not None:
-        grass_mat = next((s.material for s in floors.material_slots
-                          if s.material and "grass" in s.material.name.lower()), None)
-        for slot in floors.material_slots:
-            if slot.material is None and grass_mat is not None:
-                slot.material = grass_mat
-                print(f"  trawa: FLOORS — pusty slot materiału -> {grass_mat.name}")
     for mat in bpy.data.materials:
         if "grass" not in mat.name.lower() or not mat.use_nodes:
             continue
@@ -495,11 +484,7 @@ def add_grass_blades():
     for _ in range(int(area * 60)):  # 60 kandydatów/m^2, rzadziej daleko od kamery
         x = random.uniform(min(xs), max(xs))
         y = random.uniform(min(ys), max(ys))
-        d = math.hypot(x - cam.x, y - cam.y)
-        p = 1.0 if d <= 14 else 0.12 if d >= 24 else 1.0 - 0.088 * (d - 14)
-        if random.random() > p:
-            continue
-        hit, loc, _n, face, obj, _m = scene.ray_cast(dg, Vector((x, y, z_top)), down)
+        hit, loc, normal, face, obj, _m = scene.ray_cast(dg, Vector((x, y, z_top)), down)
         if not hit:
             continue
         data = obj.original.data
@@ -509,7 +494,13 @@ def add_grass_blades():
         mat = obj.original.material_slots[slot].material if slot < len(obj.original.material_slots) else None
         if mat is None or "grass" not in mat.name.lower():
             continue  # ścieżka, taras itd. — nie trawa
-        points.append(loc)
+        if abs(normal.z) < 0.95:
+            p = 1.0  # skarpy: pełna gęstość, żeby źdźbła czytelnie wychodziły na wierzch
+        else:
+            d = math.hypot(x - cam.x, y - cam.y)
+            p = 1.0 if d <= 14 else 0.12 if d >= 24 else 1.0 - 0.088 * (d - 14)
+        if random.random() <= p:
+            points.append(loc)
 
     mesh = bpy.data.meshes.new("SET_GRASS_POINTS")
     mesh.from_pydata([tuple(p) for p in points], [], [])
