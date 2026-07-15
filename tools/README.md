@@ -73,6 +73,19 @@ Nazwy plików dostają sufiks `sky`.
 tools/render_all.sh --only 0 --sun-real "2026-06-21 19:00" --sky
 ```
 
+## Realistyczny trawnik (`--grass`)
+
+Dodatkowa flaga (działa z każdym trybem, także samodzielnie): koryguje materiał
+trawnika — ciemniejszy i bardziej nasycony diffuse z nieregularnymi łatami,
+matowa powierzchnia zamiast błędnie wpiętej mapy połysku — oraz dosiewa źdźbła
+3D (kępki instancjonowane Geometry Nodes), gęściej w pobliżu kamery, z pominięciem
+ścieżek i tarasu. Rozmieszczenie jest deterministyczne (stały seed), więc wznawianie
+przebiegu nie zmienia trawy między renderami. Nazwy plików dostają sufiks `grass`.
+
+```bash
+tools/render_all.sh --only 0 --sun-real "2026-06-21 12:43" --sky --grass
+```
+
 ## Wybrane zestawy / warianty
 
 Lista zestawów z numerami:

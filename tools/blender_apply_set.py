@@ -34,6 +34,12 @@
 # --sky (dodatek do --realism / --sun-real) podmienia pochmurne HDRI na
 # fizyczne niebo (Sky Texture/Nishita) sprzężone z pozycją słońca: błękit
 # w dzień, złoty horyzont wieczorem. Nazwy plików dostają sufiks "sky".
+#
+# --grass naprawia prześwietlony trawnik: ciemniejszy/nasycony diffuse z łatami
+# z Noise, matowy materiał (oryginał ma mapę połysku wpiętą w Roughness bez
+# odwrócenia) oraz źdźbła 3D — kępki instancjonowane Geometry Nodes na punktach
+# rozsianych raycastem po trawie (gęściej przy kamerze, omija ścieżki i taras).
+# Działa z każdym trybem, nazwy plików dostają sufiks "grass".
 # Nazwy plików dostają sufiks sunRRRRMMDD-GGMM, więc serie godzinowe do analizy
 # cieni nie nadpisują się:
 #   ... -- --all --only 0 --sun-real "2026-06-21 16:00"
@@ -42,6 +48,7 @@ import argparse
 import fnmatch
 import json
 import math
+import random
 import re
 import sys
 import time
@@ -374,6 +381,176 @@ def apply_sun_real(when, sky=False):
           f"AgX, exposure +0.5")
 
 
+def fix_grass_materials():
+    """Korekta prześwietlonego trawnika (idempotentnie): przyciemniony i nasycony
+    diffuse z "łatami" z Noise (zamiast jednolitego dywanu), pełny Roughness
+    (oryginał ma mapę połysku wpiętą w Roughness bez odwrócenia), niski Specular."""
+    # FLOORS ma pusty pierwszy slot materiału, a używa go płaski wierzch skarpy
+    # przy tarasie — bez uzupełnienia renderuje się domyślną szarością i nie
+    # przyjmuje źdźbeł (filtr "czy to trawa" go odrzuca)
+    floors = bpy.data.objects.get("FLOORS")
+    if floors is not None:
+        grass_mat = next((s.material for s in floors.material_slots
+                          if s.material and "grass" in s.material.name.lower()), None)
+        for slot in floors.material_slots:
+            if slot.material is None and grass_mat is not None:
+                slot.material = grass_mat
+                print(f"  trawa: FLOORS — pusty slot materiału -> {grass_mat.name}")
+    for mat in bpy.data.materials:
+        if "grass" not in mat.name.lower() or not mat.use_nodes:
+            continue
+        tree = mat.node_tree
+        bsdf = find_node(tree, "BSDF_PRINCIPLED")
+        if bsdf is None:
+            continue
+        hsv = tree.nodes.get("SET_GRASS_HSV")
+        if hsv is None:
+            src = base_color_source(tree, bsdf)
+            if src is None:
+                continue
+            hsv = tree.nodes.new("ShaderNodeHueSaturation")
+            hsv.name = hsv.label = "SET_GRASS_HSV"
+            hsv.location = (bsdf.location.x - 250, bsdf.location.y + 300)
+            noise = tree.nodes.new("ShaderNodeTexNoise")
+            noise.name = "SET_GRASS_NOISE"
+            noise.location = (hsv.location.x - 400, hsv.location.y)
+            rng = tree.nodes.new("ShaderNodeMapRange")
+            rng.name = "SET_GRASS_RANGE"
+            rng.location = (hsv.location.x - 200, hsv.location.y)
+            tree.links.new(src, hsv.inputs["Color"])
+            tree.links.new(hsv.outputs["Color"], bsdf.inputs["Base Color"])
+            tree.links.new(noise.outputs["Fac"], rng.inputs["Value"])
+            tree.links.new(rng.outputs["Result"], hsv.inputs["Value"])
+        tree.nodes["SET_GRASS_NOISE"].inputs["Scale"].default_value = 12.0
+        tree.nodes["SET_GRASS_NOISE"].inputs["Detail"].default_value = 3.0
+        rng = tree.nodes["SET_GRASS_RANGE"]
+        rng.inputs["From Min"].default_value = 0.3
+        rng.inputs["From Max"].default_value = 0.7
+        rng.inputs["To Min"].default_value = 0.45   # jasność diffuse: 0.45-0.78
+        rng.inputs["To Max"].default_value = 0.78
+        hsv.inputs["Saturation"].default_value = 1.15
+        rough = bsdf.inputs["Roughness"]
+        for link in list(rough.links):
+            tree.links.remove(link)
+        rough.default_value = 0.95
+        bsdf.inputs["Specular IOR Level"].default_value = 0.05
+        print(f"  trawa: {mat.name} — diffuse ~x0.6 z łatami, rough 0.95, spec 0.05")
+
+
+def _grass_clump():
+    """Mesh kępki trawy: ~9 pochylonych trójkątnych źdźbeł, wysokość 5-12 cm."""
+    verts, faces = [], []
+    for _ in range(9):
+        ang = random.uniform(0, math.tau)
+        r = random.uniform(0, 0.045)
+        bx, by = r * math.cos(ang), r * math.sin(ang)
+        a2 = random.uniform(0, math.tau)
+        w = random.uniform(0.005, 0.009)
+        h = random.uniform(0.05, 0.12)
+        lx, ly = random.uniform(-0.04, 0.04), random.uniform(-0.04, 0.04)
+        i = len(verts)
+        verts += [(bx - w * math.cos(a2), by - w * math.sin(a2), 0.0),
+                  (bx + w * math.cos(a2), by + w * math.sin(a2), 0.0),
+                  (bx + lx, by + ly, h)]
+        faces.append((i, i + 1, i + 2))
+    mesh = bpy.data.meshes.new("SET_GRASS_CLUMP")
+    mesh.from_pydata(verts, [], faces)
+    mat = bpy.data.materials.get("SET_GRASS_BLADE")
+    if mat is None:
+        mat = bpy.data.materials.new("SET_GRASS_BLADE")
+        mat.use_nodes = True
+        bsdf = find_node(mat.node_tree, "BSDF_PRINCIPLED")
+        bsdf.inputs["Base Color"].default_value = (0.045, 0.11, 0.025, 1.0)
+        bsdf.inputs["Roughness"].default_value = 0.9
+        bsdf.inputs["Specular IOR Level"].default_value = 0.05
+    mesh.materials.append(mat)
+    obj = bpy.data.objects.new("SET_GRASS_CLUMP", mesh)
+    obj.hide_render = obj.hide_viewport = True  # tylko źródło instancji dla GN
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
+def add_grass_blades():
+    """Źdźbła 3D: punkty rozsiane raycastem po powierzchniach z materiałem trawy
+    (gęściej blisko kamery), na nich kępki instancjonowane Geometry Nodes.
+    Deterministyczne (stały seed). Idempotentne — drugi raz nic nie dodaje."""
+    if bpy.data.objects.get("SET_GRASS_POINTS") is not None:
+        print("  trawa 3D: już jest (SET_GRASS_POINTS)")
+        return
+    random.seed(42)
+    scene = bpy.context.scene
+    ground = bpy.data.objects.get("GROUND.001")
+    if ground is None:
+        print("  ! brak GROUND.001 — pomijam trawę 3D")
+        return
+    corners = [ground.matrix_world @ Vector(c) for c in ground.bound_box]
+    xs, ys = [c.x for c in corners], [c.y for c in corners]
+    z_top = max(c.z for c in corners) + 5.0
+    cam = scene.camera.matrix_world.translation
+    area = (max(xs) - min(xs)) * (max(ys) - min(ys))
+    dg = bpy.context.evaluated_depsgraph_get()
+    down = Vector((0.0, 0.0, -1.0))
+
+    points = []
+    for _ in range(int(area * 60)):  # 60 kandydatów/m^2, rzadziej daleko od kamery
+        x = random.uniform(min(xs), max(xs))
+        y = random.uniform(min(ys), max(ys))
+        d = math.hypot(x - cam.x, y - cam.y)
+        p = 1.0 if d <= 14 else 0.12 if d >= 24 else 1.0 - 0.088 * (d - 14)
+        if random.random() > p:
+            continue
+        hit, loc, _n, face, obj, _m = scene.ray_cast(dg, Vector((x, y, z_top)), down)
+        if not hit:
+            continue
+        data = obj.original.data
+        if face >= len(data.polygons):
+            continue
+        slot = data.polygons[face].material_index
+        mat = obj.original.material_slots[slot].material if slot < len(obj.original.material_slots) else None
+        if mat is None or "grass" not in mat.name.lower():
+            continue  # ścieżka, taras itd. — nie trawa
+        points.append(loc)
+
+    mesh = bpy.data.meshes.new("SET_GRASS_POINTS")
+    mesh.from_pydata([tuple(p) for p in points], [], [])
+    holder = bpy.data.objects.new("SET_GRASS_POINTS", mesh)
+    scene.collection.objects.link(holder)
+
+    ng = bpy.data.node_groups.new("SET_GRASS_GN", "GeometryNodeTree")
+    ng.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    ng.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    n_in = ng.nodes.new("NodeGroupInput")
+    n_out = ng.nodes.new("NodeGroupOutput")
+    info = ng.nodes.new("GeometryNodeObjectInfo")
+    info.inputs["Object"].default_value = _grass_clump()
+    info.inputs["As Instance"].default_value = True
+    rot = ng.nodes.new("FunctionNodeRandomValue")   # obrót Z: wejścia/wyjścia FLOAT to indeksy 2/3 i 1
+    rot.data_type = "FLOAT"
+    rot.inputs[2].default_value = 0.0
+    rot.inputs[3].default_value = math.tau
+    comb = ng.nodes.new("ShaderNodeCombineXYZ")
+    scale = ng.nodes.new("FunctionNodeRandomValue")
+    scale.data_type = "FLOAT"
+    scale.inputs[2].default_value = 0.7
+    scale.inputs[3].default_value = 1.4
+    scale.inputs[8].default_value = 7   # inny seed niż obrót
+    iop = ng.nodes.new("GeometryNodeInstanceOnPoints")
+    ng.links.new(n_in.outputs["Geometry"], iop.inputs["Points"])
+    ng.links.new(info.outputs["Geometry"], iop.inputs["Instance"])
+    ng.links.new(rot.outputs[1], comb.inputs["Z"])
+    ng.links.new(comb.outputs["Vector"], iop.inputs["Rotation"])
+    ng.links.new(scale.outputs[1], iop.inputs["Scale"])
+    ng.links.new(iop.outputs["Instances"], n_out.inputs["Geometry"])
+    holder.modifiers.new("SET_GRASS_GN", "NODES").node_group = ng
+    print(f"  trawa 3D: {len(points)} kępek (~{9 * len(points)} źdźbeł), gęściej przy kamerze")
+
+
+def apply_grass():
+    """Flaga --grass: korekta materiału trawnika + źdźbła 3D przy kamerze."""
+    fix_grass_materials()
+    add_grass_blades()
+
+
 def setup_gpu():
     prefs = bpy.context.preferences.addons["cycles"].preferences
     for dev_type in ("OPTIX", "CUDA", "HIP", "ONEAPI"):
@@ -483,6 +660,8 @@ def render_all(sets, args):
                     parts.append(sun_slug)
                 if args.sky:
                     parts.append("sky")
+                if args.grass:
+                    parts.append("grass")
                 out = (out_dir / "_".join(parts)).with_suffix(".png")
                 combos.append((chosen, window, tile, out))
     pending = [c for c in combos if not c[3].exists()]
@@ -500,6 +679,8 @@ def render_all(sets, args):
         apply_realism(sky=args.sky)
     elif args.sun_real:
         apply_sun_real(args.sun_real, sky=args.sky)
+    if args.grass:
+        apply_grass()
     setup_gpu()
     durations = []
     for i, (chosen, window, tile, out) in enumerate(pending, 1):
@@ -549,6 +730,10 @@ def main():
     parser.add_argument("--sky", action="store_true",
                         help="fizyczne niebo (Sky Texture/Nishita) sprzężone ze słońcem "
                              "zamiast pochmurnego HDRI — wymaga --realism albo --sun-real")
+    parser.add_argument("--grass", action="store_true",
+                        help="realistyczny trawnik: ciemniejszy, nasycony diffuse z łatami, "
+                             "matowy materiał + źdźbła 3D (Geometry Nodes) zagęszczane "
+                             "przy kamerze; działa z każdym trybem")
     args = parser.parse_args(argv)
     if args.sky and not (args.realism or args.sun_real):
         parser.error("--sky wymaga --realism albo --sun-real (niebo musi znać pozycję słońca)")
@@ -577,6 +762,8 @@ def main():
         apply_realism(sky=args.sky)
     elif args.sun_real:
         apply_sun_real(args.sun_real, sky=args.sky)
+    if args.grass:
+        apply_grass()
     apply_set(chosen)
 
     if args.inplace:
@@ -595,6 +782,8 @@ def main():
             parts.append(parse_when(args.sun_real).strftime("sun%Y%m%d-%H%M"))
         if args.sky:
             parts.append("sky")
+        if args.grass:
+            parts.append("grass")
         out = src.with_name("_".join(parts) + ".blend")
         bpy.ops.wm.save_as_mainfile(filepath=str(out))
         print(f"Zapisano: {out}")
