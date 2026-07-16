@@ -2,8 +2,7 @@
 #
 # Plik bazowy: House_3d Model_Environtment_Fix.blend — materiały nazwane rolami
 # (FAC_cladding, DET_Corner, WIN_frame, ROOF_tiles, DOOR_panel, TRIM_gutter...),
-# więc kolory nakładane są wprost po nazwach materiałów; dla starszych plików
-# bez ról zostaje fallback po nazwach obiektów (OBJECT_MAP).
+# więc kolory nakładane są wprost po nazwach materiałów (MATERIAL_MAP).
 #
 # Użycie:
 #   blender -b "House.blend" -P tools/blender_apply_set.py -- --list
@@ -74,8 +73,7 @@ from mathutils import Vector
 DATA_JS = Path(__file__).resolve().parent.parent / "data.js"
 
 # Pliki bazowe (setup oświetlenia itp.) — nigdy nie nadpisywać
-PROTECTED = ["House_3d Model_Environtment.blend",
-             "House_3d Model_Environtment_Fix.blend"]
+PROTECTED = ["House_3d Model_Environtment_Fix.blend"]
 
 # Prefiks nazw plików wynikowych
 OUT_PREFIX = "house"
@@ -108,20 +106,6 @@ MATERIAL_MAP = {
     "roof": ["ROOF_tiles"],
     "door": ["DOOR_panel", "Aluminium Painting*"],
 }
-
-# Fallback dla starszych plików (materiały bez ról w nazwach): rola -> wzorce
-# nazw OBIEKTÓW; kolor dostają wszystkie ich materiały poza szkłem — odporne
-# na duplikaty typu "Terracota.001".
-OBJECT_MAP = {
-    "fac":  ["WALLS_CLADDING"],
-    "det":  ["WALLS_CLADDING CORNER", "SOFFIT"],
-    "win":  ["7. WINDOW*", "GLAZED OPENING*", "FASCIA", "GUTTER",
-             "modular_metal_gutter*", "Plane.005"],
-    "roof": ["ROOF*", "ERLUS*"],
-    "door": ["door*"],
-}
-
-SKIP_MATERIALS = ["glass"]  # fragmenty nazw materiałów do pominięcia
 
 # Mapy danych (roughness, normal, bump...) muszą mieć colorspace Non-Color;
 # te słowa w nazwie pliku tekstury identyfikują je w tym modelu jednoznacznie.
@@ -196,25 +180,9 @@ def insert_ramp(mat, bsdf, source_socket, target):
 
 
 def materials_for_role(role):
-    """Materiały roli: wprost po nazwach materiałów (MATERIAL_MAP), jeśli plik
-    ma nazewnictwo rolami (sentinel FAC_cladding, plik _Fix); inaczej po
-    obiektach (OBJECT_MAP, starsze pliki), bez szkła."""
-    if bpy.data.materials.get("FAC_cladding") is not None:
-        return [m for m in bpy.data.materials
-                if any(fnmatch.fnmatch(m.name, p) for p in MATERIAL_MAP[role])]
-    mats, seen = [], set()
-    for obj in bpy.data.objects:
-        if obj.type != "MESH" or not any(fnmatch.fnmatch(obj.name, p) for p in OBJECT_MAP[role]):
-            continue
-        for slot in obj.material_slots:
-            mat = slot.material
-            if mat is None or mat.name in seen:
-                continue
-            seen.add(mat.name)
-            if any(word in mat.name.lower() for word in SKIP_MATERIALS):
-                continue
-            mats.append(mat)
-    return mats
+    """Materiały roli po nazwach z MATERIAL_MAP."""
+    return [m for m in bpy.data.materials
+            if any(fnmatch.fnmatch(m.name, p) for p in MATERIAL_MAP[role])]
 
 
 def fix_data_colorspaces():

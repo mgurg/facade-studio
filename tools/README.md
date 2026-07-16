@@ -4,8 +4,8 @@ Skrypty nakładają zestawy kolorystyczne z `data.js` na model domu i renderują
 Pracują na kopii roboczej `tools/House_3d Model_Environtment_Fix.blend` (200 MB, poza
 gitem) — wersji masterfile'a z porządkami z `docs/blender-model-fixes.md` (materiały
 nazwane rolami `FAC_`/`DET_`/`WIN_`/`ROOF_`/`DOOR_`/`TRIM_`, rozdzielone ramki okien
-od rynien, wyczyszczone duplikaty). Starszy `House_3d Model_Environtment.blend` też
-zadziała — skrypt ma fallback mapowania po nazwach obiektów.
+od rynien, wyczyszczone duplikaty). Skrypt mapuje kolory wprost po tych nazwach
+materiałów, więc wymaga tego pliku (starszy master nie jest już wspierany).
 
 Wymagania: `blender` w `PATH` (testowane na 4.5 LTS), model w `tools/`.
 
@@ -159,7 +159,7 @@ Usunięcie wszystkich renderów (pełny przebieg zacznie od zera):
 rm -rf tools/renders/
 ```
 
-Usunięcie wygenerowanych kopii .blend (pliki bazowe `House_3d Model_Environtment*.blend` zostają):
+Usunięcie wygenerowanych kopii .blend (plik bazowy `House_3d Model_Environtment_Fix.blend` zostaje):
 
 ```bash
 rm -f tools/house_*.blend
