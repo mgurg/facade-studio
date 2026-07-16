@@ -1,5 +1,10 @@
 # Nakłada zestaw kolorystyczny (SETS z data.js) na materiały modelu domu.
 #
+# Plik bazowy: House_3d Model_Environtment_Fix.blend — materiały nazwane rolami
+# (FAC_cladding, DET_Corner, WIN_frame, ROOF_tiles, DOOR_panel, TRIM_gutter...),
+# więc kolory nakładane są wprost po nazwach materiałów; dla starszych plików
+# bez ról zostaje fallback po nazwach obiektów (OBJECT_MAP).
+#
 # Użycie:
 #   blender -b "House.blend" -P tools/blender_apply_set.py -- --list
 #   blender -b "House.blend" -P tools/blender_apply_set.py -- --set "Czerń nordycka"
@@ -17,7 +22,7 @@
 #
 # Render wszystkich kombinacji (zestawy x okna x dachówki) w jednej sesji,
 # bez zapisywania .blend — PNG lądują w --out-dir (domyślnie renders/ obok pliku):
-#   blender -b "House_3d Model_Environtment.blend" -P tools/blender_apply_set.py -- --all
+#   blender -b "House_3d Model_Environtment_Fix.blend" -P tools/blender_apply_set.py -- --all
 #   ... -- --all --only 0,5,16 --quick     # wybrane zestawy, szybki podgląd
 # Istniejące PNG są pomijane, więc przerwany przebieg można po prostu wznowić.
 #
@@ -34,6 +39,12 @@
 # --sky (dodatek do --realism / --sun-real) podmienia pochmurne HDRI na
 # fizyczne niebo (Sky Texture/Nishita) sprzężone z pozycją słońca: błękit
 # w dzień, złoty horyzont wieczorem. Nazwy plików dostają sufiks "sky".
+#
+# --palette renderuje całą paletę elewacyjną Jotun Demidekk (const DATA
+# w data.js, 72 kolory) na stałym zestawie bazowym (--base, domyślnie 0);
+# --only zawęża po kodach/nazwach kolorów, pliki: house_pal_<kod>_<nazwa>_...png
+#   ... -- --palette --window euro --keep-tiles
+#   ... -- --palette --base "Czerń nordycka" --only 1453,10292 --quick
 #
 # --grass naprawia prześwietlony trawnik: ciemniejszy/nasycony diffuse z łatami
 # z Noise, matowy materiał (oryginał ma mapę połysku wpiętą w Roughness bez
@@ -63,7 +74,8 @@ from mathutils import Vector
 DATA_JS = Path(__file__).resolve().parent.parent / "data.js"
 
 # Pliki bazowe (setup oświetlenia itp.) — nigdy nie nadpisywać
-PROTECTED = ["House_3d Model_Environtment.blend"]
+PROTECTED = ["House_3d Model_Environtment.blend",
+             "House_3d Model_Environtment_Fix.blend"]
 
 # Prefiks nazw plików wynikowych
 OUT_PREFIX = "house"
@@ -86,8 +98,20 @@ VARIANTS = {
     "tiles":  {"karat": "ROOF TILES_ERLUS_KARAT", "e58": "ROOF TILE_ERLUS E 58 SL"},
 }
 
-# Rola z zestawu -> wzorce nazw OBIEKTÓW (fnmatch). Kolor dostają wszystkie
-# materiały tych obiektów (poza szkłem) — odporne na duplikaty typu "Terracota.001".
+# Rola z zestawu -> wzorce nazw MATERIAŁÓW (fnmatch). W pliku _Fix materiały
+# są nazwane rolami, więc mapowanie jest wprost; fascia i rynny dostają kolor
+# stolarki (jak dotychczas), mimo że modelarsko to osobne materiały.
+MATERIAL_MAP = {
+    "fac":  ["FAC_cladding"],
+    "det":  ["DET_Corner", "DET_soffit"],
+    "win":  ["WIN_frame", "TRIM_gutter", "DET_Fascia"],
+    "roof": ["ROOF_tiles"],
+    "door": ["DOOR_panel", "Aluminium Painting*"],
+}
+
+# Fallback dla starszych plików (materiały bez ról w nazwach): rola -> wzorce
+# nazw OBIEKTÓW; kolor dostają wszystkie ich materiały poza szkłem — odporne
+# na duplikaty typu "Terracota.001".
 OBJECT_MAP = {
     "fac":  ["WALLS_CLADDING"],
     "det":  ["WALLS_CLADDING CORNER", "SOFFIT"],
@@ -99,12 +123,26 @@ OBJECT_MAP = {
 
 SKIP_MATERIALS = ["glass"]  # fragmenty nazw materiałów do pominięcia
 
+# Mapy danych (roughness, normal, bump...) muszą mieć colorspace Non-Color;
+# te słowa w nazwie pliku tekstury identyfikują je w tym modelu jednoznacznie.
+DATA_MAP_KEYWORDS = ("roughness", "glossiness", "metallic", "specular",
+                     "ambientocclusion", "_ao", "bump", "height", "normal", "smooth")
+
 
 def load_sets():
     text = DATA_JS.read_text(encoding="utf-8")
     m = re.search(r"const SETS = (\[.*?\]);", text, re.S)
     if not m:
         sys.exit(f"Nie znalazłem 'const SETS' w {DATA_JS}")
+    return json.loads(m.group(1))
+
+
+def load_palette():
+    """Paleta elewacyjna Jotun Demidekk (const DATA w data.js)."""
+    text = DATA_JS.read_text(encoding="utf-8")
+    m = re.search(r"const DATA = (\[.*?\]);", text, re.S)
+    if not m:
+        sys.exit(f"Nie znalazłem 'const DATA' w {DATA_JS}")
     return json.loads(m.group(1))
 
 
@@ -157,11 +195,16 @@ def insert_ramp(mat, bsdf, source_socket, target):
                                           min(target[2] * 1.1, 1.0), 1.0)
 
 
-def materials_for_role(patterns):
-    """Unikalne materiały obiektów pasujących do wzorców (bez szkła)."""
+def materials_for_role(role):
+    """Materiały roli: wprost po nazwach materiałów (MATERIAL_MAP), jeśli plik
+    ma nazewnictwo rolami (sentinel FAC_cladding, plik _Fix); inaczej po
+    obiektach (OBJECT_MAP, starsze pliki), bez szkła."""
+    if bpy.data.materials.get("FAC_cladding") is not None:
+        return [m for m in bpy.data.materials
+                if any(fnmatch.fnmatch(m.name, p) for p in MATERIAL_MAP[role])]
     mats, seen = [], set()
     for obj in bpy.data.objects:
-        if obj.type != "MESH" or not any(fnmatch.fnmatch(obj.name, p) for p in patterns):
+        if obj.type != "MESH" or not any(fnmatch.fnmatch(obj.name, p) for p in OBJECT_MAP[role]):
             continue
         for slot in obj.material_slots:
             mat = slot.material
@@ -172,6 +215,18 @@ def materials_for_role(patterns):
                 continue
             mats.append(mat)
     return mats
+
+
+def fix_data_colorspaces():
+    """Mapy danych zostawione jako sRGB przechodzą przez krzywą transferu
+    i dają złe wartości — ustawia Non-Color (idempotentnie). W pliku _Fix
+    dotyczy Stylized_Wood_Planks_ambientocclusion.jpg i painted_metal_bump.png."""
+    for img in bpy.data.images:
+        name = img.name.lower()
+        if any(k in name for k in DATA_MAP_KEYWORDS) \
+                and img.colorspace_settings.name != "Non-Color":
+            img.colorspace_settings.name = "Non-Color"
+            print(f"  colorspace: {img.name} -> Non-Color")
 
 
 def apply_color(mat, hex_color):
@@ -197,14 +252,34 @@ def apply_color(mat, hex_color):
         print(f"  {mat_name}: Base Color -> {hex_color}")
 
 
+def _layer_collections(name):
+    """Wpisy kolekcji o danej nazwie we wszystkich view layerach sceny."""
+    found = []
+
+    def walk(lc):
+        if lc.collection.name == name:
+            found.append(lc)
+        for child in lc.children:
+            walk(child)
+
+    for vl in bpy.context.scene.view_layers:
+        walk(vl.layer_collection)
+    return found
+
+
 def choose_variant(kind, choice):
-    """Włącza wybraną kolekcję wariantu, ukrywa pozostałe."""
+    """Włącza wybraną kolekcję wariantu, ukrywa pozostałe. Wariant bywa
+    wyłączony na dwa sposoby — hide_render na kolekcji (okna) albo exclude
+    na view layerze (dachówka E58 w pliku _Fix) — więc ustawiamy oba."""
     for key, col_name in VARIANTS[kind].items():
         col = bpy.data.collections.get(col_name)
         if col is None:
             print(f"  ! brak kolekcji {col_name!r}")
             continue
-        col.hide_render = col.hide_viewport = (key != choice)
+        off = (key != choice)
+        col.hide_render = col.hide_viewport = off
+        for lc in _layer_collections(col_name):
+            lc.exclude = off
     print(f"{kind}: {choice}")
 
 
@@ -573,23 +648,37 @@ def render_png(out_path, quick=False):
 def apply_set(chosen):
     """Nakłada kolory zestawu na materiały (idempotentnie)."""
     print(f"Zestaw: {chosen['name']} ({chosen['tag']})")
-    for role, patterns in OBJECT_MAP.items():
+    for role in MATERIAL_MAP:
         entry = chosen.get(role)
         if not entry:
             continue
         print(f"{role}: {entry['name']} {entry.get('code', '')} {entry['c']}")
-        mats = materials_for_role(patterns)
+        mats = materials_for_role(role)
         if not mats:
-            print(f"  ! brak obiektów/materiałów dla {patterns}")
+            print(f"  ! brak materiałów dla roli {role!r}")
         for mat in mats:
             apply_color(mat, entry["c"])
 
 
-def set_slug(chosen):
-    """ASCII-slug nazwy zestawu: 'Czerń nordycka' -> 'czern-nordycka'."""
-    name = chosen["name"].lower().replace("ł", "l")
+def slugify(name):
+    """ASCII-slug: 'Czerń nordycka' -> 'czern-nordycka'."""
+    name = name.lower().replace("ł", "l")
     name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", "-", name).strip("-")
+
+
+def set_slug(chosen):
+    return slugify(chosen["name"])
+
+
+def resolve_set(sets, set_id):
+    """Zestaw po indeksie lub nazwie (dla --set / --base)."""
+    if set_id.isdigit():
+        return sets[int(set_id)]
+    chosen = next((s for s in sets if s["name"].lower() == set_id.lower()), None)
+    if chosen is None:
+        sys.exit(f"Nie ma zestawu {set_id!r} — użyj --list")
+    return chosen
 
 
 def progress_line(done, total, durations):
@@ -690,6 +779,88 @@ def render_all(sets, args):
           f"{skipped} pominiętych (już istniały).")
 
 
+def render_palette(sets, args):
+    """Wszystkie kolory palety Jotun Demidekk (const DATA) na elewacji, przy
+    stałym zestawie bazowym dla dachu/okien/detali/drzwi (--base, domyślnie 0).
+    Resume jak w --all: istniejące PNG są pomijane."""
+    palette = [c for c in load_palette() if c.get("hex")]
+    skipped_null = 72 - len(palette) if len(palette) < 72 else 0
+    if args.only:
+        wanted = {w.strip().lower() for w in args.only.split(",") if w.strip()}
+        palette = [c for c in palette
+                   if c["code"].lower() in wanted or c["name"].lower() in wanted]
+        if not palette:
+            sys.exit("--only nie pasuje do żadnego koloru palety (podaj kod lub nazwę)")
+    base = resolve_set(sets, args.base or "0")
+    windows = [args.window] if args.window else sorted(VARIANTS["window"])
+    if args.keep_tiles:
+        tiles = [None]
+    elif args.tiles:
+        tiles = [args.tiles]
+    else:
+        tiles = sorted(VARIANTS["tiles"])
+
+    out_dir = Path(args.out_dir) if args.out_dir else \
+        Path(bpy.data.filepath).parent / "renders"
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    sun_slug = parse_when(args.sun_real).strftime("sun%Y%m%d-%H%M") if args.sun_real else None
+    combos = []
+    for color in palette:
+        for window in windows:
+            for tile in tiles:
+                parts = [OUT_PREFIX, "pal", color["code"], slugify(color["name"]), window]
+                if tile:
+                    parts.append(tile)
+                if sun_slug:
+                    parts.append(sun_slug)
+                if args.sky:
+                    parts.append("sky")
+                if args.grass:
+                    parts.append("grass")
+                out = (out_dir / "_".join(parts)).with_suffix(".png")
+                combos.append((color, window, tile, out))
+    pending = [c for c in combos if not c[3].exists()]
+    skipped = len(combos) - len(pending)
+    tiles_desc = "dach bez zmian" if args.keep_tiles else f"{len(tiles)} dachówki"
+    print(f"Paleta: {len(combos)} kombinacji ({len(palette)} kolorów "
+          f"x {len(windows)} okna x {tiles_desc}), baza: {base['name']} -> {out_dir}")
+    if skipped_null:
+        print(f"Pomijam {skipped_null} kolorów bez hex w danych.")
+    if skipped:
+        print(f"Pomijam {skipped} już wyrenderowanych.")
+    if not pending:
+        print("Nic do zrobienia.")
+        return
+
+    if args.realism:
+        apply_realism(sky=args.sky)
+    elif args.sun_real:
+        apply_sun_real(args.sun_real, sky=args.sky)
+    if args.grass:
+        apply_grass()
+    setup_gpu()
+    apply_set(base)
+    fac_mats = materials_for_role("fac")
+    durations = []
+    for i, (color, window, tile, out) in enumerate(pending, 1):
+        print(f"\n{progress_line(i - 1, len(pending), durations)}")
+        print(f"[{i}/{len(pending)}] {color['code']} {color['name']} ({color['hex']}) "
+              f"/ {window} / {tile or 'dach bez zmian'}")
+        t0 = time.monotonic()
+        for mat in fac_mats:
+            apply_color(mat, color["hex"])
+        choose_variant("window", window)
+        if tile:
+            choose_variant("tiles", tile)
+        render_png(out, quick=args.quick)
+        durations.append(time.monotonic() - t0)
+    print(f"\n{progress_line(len(pending), len(pending), durations)}")
+    total = time.strftime("%H:%M:%S", time.gmtime(sum(durations)))
+    print(f"Gotowe: {len(pending)} wyrenderowanych w {total}, "
+          f"{skipped} pominiętych (już istniały).")
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser()
@@ -705,7 +876,14 @@ def main():
     parser.add_argument("--keep-tiles", action="store_true",
                         help="dla --all: nie przełączaj dachówki (zostaje ta z pliku) — "
                              "o połowę mniej kombinacji")
-    parser.add_argument("--only", help="dla --all: lista zestawów (indeksy lub nazwy) po przecinku")
+    parser.add_argument("--palette", action="store_true",
+                        help="wyrenderuj wszystkie kolory palety Jotun Demidekk (const DATA "
+                             "w data.js) na elewacji, przy stałym zestawie bazowym (--base); "
+                             "--only zawęża po kodach/nazwach kolorów")
+    parser.add_argument("--base", help="dla --palette: zestaw bazowy na dach/okna/detale/drzwi "
+                                       "(indeks lub nazwa), domyślnie 0")
+    parser.add_argument("--only", help="dla --all: lista zestawów (indeksy lub nazwy) po przecinku; "
+                                       "dla --palette: lista kodów/nazw kolorów")
     parser.add_argument("--out-dir", help="dla --all: katalog na PNG (domyślnie renders/ obok .blend)")
     parser.add_argument("--quick", action="store_true",
                         help="dla --all: szybki podgląd (33%% rozdzielczości, 16 sampli)")
@@ -730,6 +908,13 @@ def main():
         parser.error("--sky wymaga --realism albo --sun-real (niebo musi znać pozycję słońca)")
 
     sets = load_sets()
+    if args.palette or args.all or args.set_id:
+        fix_data_colorspaces()
+    if args.palette:  # ma pierwszeństwo przed --all (render_all.sh zawsze dokłada --all)
+        if args.set_id:
+            parser.error("--palette nie łączy się z --set")
+        render_palette(sets, args)
+        return
     if args.all:
         render_all(sets, args)
         return
@@ -738,12 +923,7 @@ def main():
             print(f"{i:2d}. {s['name']}  ({s['tag']})")
         return
 
-    if args.set_id.isdigit():
-        chosen = sets[int(args.set_id)]
-    else:
-        chosen = next((s for s in sets if s["name"].lower() == args.set_id.lower()), None)
-        if chosen is None:
-            sys.exit(f"Nie ma zestawu {args.set_id!r} — użyj --list")
+    chosen = resolve_set(sets, args.set_id)
 
     if args.window:
         choose_variant("window", args.window)

@@ -1,7 +1,11 @@
 # Rendering elewacji — Blender
 
 Skrypty nakładają zestawy kolorystyczne z `data.js` na model domu i renderują PNG.
-Pracują na kopii roboczej `tools/House_3d Model_Environtment.blend` (262 MB, poza gitem).
+Pracują na kopii roboczej `tools/House_3d Model_Environtment_Fix.blend` (200 MB, poza
+gitem) — wersji masterfile'a z porządkami z `docs/blender-model-fixes.md` (materiały
+nazwane rolami `FAC_`/`DET_`/`WIN_`/`ROOF_`/`DOOR_`/`TRIM_`, rozdzielone ramki okien
+od rynien, wyczyszczone duplikaty). Starszy `House_3d Model_Environtment.blend` też
+zadziała — skrypt ma fallback mapowania po nazwach obiektów.
 
 Wymagania: `blender` w `PATH` (testowane na 4.5 LTS), model w `tools/`.
 
@@ -91,7 +95,7 @@ tools/render_all.sh --only 0 --sun-real "2026-06-21 12:43" --sky --grass
 Lista zestawów z numerami:
 
 ```bash
-blender -b "tools/House_3d Model_Environtment.blend" -P tools/blender_apply_set.py -- --list
+blender -b "tools/House_3d Model_Environtment_Fix.blend" -P tools/blender_apply_set.py -- --list
 ```
 
 Tylko wybrane zestawy (indeksy lub nazwy po przecinku), nadal wszystkie 4 warianty:
@@ -123,13 +127,28 @@ Inny katalog wyjściowy:
 tools/render_all.sh --out-dir /tmp/renders_test --quick
 ```
 
+## Cała paleta Jotun Demidekk (`--palette`)
+
+Renderuje wszystkie 72 kolory palety elewacyjnej (`const DATA` w `data.js`) na
+ścianie, przy stałym zestawie bazowym dla dachu, okien, detali i drzwi
+(`--base`, indeks lub nazwa, domyślnie zestaw 0). Nazwy plików:
+`house_pal_<kod>_<nazwa>_<okna>[_<dachówka>].png`; wznawianie działa jak w pełnym
+przebiegu. Flagi `--quick`, `--realism`/`--sun-real`, `--sky`, `--grass`,
+`--window`, `--tiles`, `--keep-tiles` działają normalnie, a `--only` zawęża
+po kodach lub nazwach kolorów.
+
+```bash
+tools/render_all.sh --palette --window euro --keep-tiles
+tools/render_all.sh --palette --base "Czerń nordycka" --only 1453,10292 --quick
+```
+
 ## Pojedynczy zestaw — zapis kopii .blend (+ opcjonalny render)
 
 Zapisuje `house_<zestaw>[_<okna>][_<dachówka>].blend` obok pliku bazowego;
 z flagą `--render` dodatkowo renderuje PNG:
 
 ```bash
-blender -b "tools/House_3d Model_Environtment.blend" -P tools/blender_apply_set.py -- --set "Czerń nordycka" --window nordic --tiles e58 --render
+blender -b "tools/House_3d Model_Environtment_Fix.blend" -P tools/blender_apply_set.py -- --set "Czerń nordycka" --window nordic --tiles e58 --render
 ```
 
 ## Sprzątanie
@@ -140,7 +159,7 @@ Usunięcie wszystkich renderów (pełny przebieg zacznie od zera):
 rm -rf tools/renders/
 ```
 
-Usunięcie wygenerowanych kopii .blend (plik bazowy `House_3d Model_Environtment.blend` zostaje):
+Usunięcie wygenerowanych kopii .blend (pliki bazowe `House_3d Model_Environtment*.blend` zostają):
 
 ```bash
 rm -f tools/house_*.blend

@@ -13,7 +13,7 @@
 set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BLEND="$DIR/House_3d Model_Environtment.blend"
+BLEND="$DIR/House_3d Model_Environtment_Fix.blend"
 
 [[ -f "$BLEND" ]] || { echo "Brak $BLEND" >&2; exit 1; }
 
